@@ -32,7 +32,7 @@ describe('kompatibilitas skema', () => {
     const s = SettingsSchema.parse({ reloadIntervalHours: 6 })
     expect(s.reloadIntervalHours).toBe(6)
     expect(s.ignoreCertErrorsAll).toBe(false)
-    expect(s.wall).toEqual({ displayMode: false, pinned: false, showBezel: true, snap: true, rotation: { enabled: false, intervalSec: 300 }, schedule: [] })
+    expect(s.wall).toEqual({ displayMode: false, pinned: false, showBezel: true, snap: true, autoScale: true, rotation: { enabled: false, intervalSec: 300 }, schedule: [] })
   })
 
   it('pengaturan wall parsial dilengkapi default', () => {

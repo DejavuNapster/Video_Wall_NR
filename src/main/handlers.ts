@@ -19,6 +19,7 @@ import { MIN_PASSWORD_LENGTH, hashPassword } from './remote/auth'
 import type { RemoteServer } from './remote/server'
 import { isSafeId } from './store'
 import { tileByWebContents } from './tiles'
+import type { UpdateService } from './updater'
 import type { WallController } from './wall'
 
 const log = createLogger('ipc')
@@ -41,6 +42,7 @@ export interface HandlerDeps {
   afterRestore: () => Promise<void>
   remote: RemoteServer
   alerts: AlertMonitor
+  updater: UpdateService
   /** Rahasia tersimpan berubah (status "sudah diisi" di UI perlu diperbarui). */
   secretsChanged: () => Promise<void>
 }
@@ -196,6 +198,12 @@ export function registerHandlers(d: HandlerDeps): void {
   })
 
   handle(IPC.testAlert, (): Promise<Result> => d.alerts.test())
+
+  // ------------------------------------------------------------- pembaruan aplikasi
+  handle(IPC.updateCheck, (): Promise<Result> => d.updater.check())
+  handle(IPC.updateDownload, (): Promise<Result> => d.updater.download())
+  handle(IPC.updateInstall, (): Promise<Result> => d.updater.install())
+  handle(IPC.updateOpenPage, (): Promise<Result> => d.updater.openReleasePage())
 
   // ------------------------------------------------------------- halaman video
   ipcMain.handle(IPC.videoGetConfig, (event) => {

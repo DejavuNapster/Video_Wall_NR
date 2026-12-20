@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDefaultPreset } from '@shared/layout'
 import type { Preset } from '@shared/types'
 import { applyWallEdit, setTileSource, WallEditSchema } from '@shared/wallEdits'
+import { scaleTileContent } from '@shared/contentScale'
 
 /** Preset 2 monitor; tiap monitor grid 12x8 berisi 4 tile 6x4 (t1..t4 di slot 0, t5..t8 di slot 1). */
 const base = (): Preset => createDefaultPreset(2, 'p', 'P')
@@ -148,5 +149,77 @@ describe('WallEditSchema', () => {
     expect(WallEditSchema.safeParse({ op: 'setZoom', tileId: 't1', zoom: 99 }).success).toBe(false)
     expect(WallEditSchema.safeParse({ op: 'setSource', tileId: '../x', input: 'a' }).success).toBe(false)
     expect(WallEditSchema.safeParse({ op: 'setSource', tileId: 't1', input: 'https://a.test' }).success).toBe(true)
+  })
+})
+
+describe('swapTiles & skala isi', () => {
+  it('tukar dua panel: posisi dan ukuran ditukar, zoom web ikut diskalakan', () => {
+    const p0 = base()
+    const t2 = tileOf(p0, 't2')!
+    const withWeb = setTileSource(p0, 0, 't1', { type: 'web', url: 'https://a.test', zoom: 1, reloadMinutes: 0 })
+    if (!withWeb.ok) throw new Error(withWeb.error)
+    // perkecil t2 dulu supaya ukurannya berbeda: t2 jadi 3x4
+    const shrunk = applyWallEdit(withWeb.preset, 0, { op: 'moveResize', tileId: 't2', x: t2.x, y: t2.y, w: 3, h: t2.h })
+    if (!shrunk.ok) throw new Error(shrunk.error)
+    const res = applyWallEdit(shrunk.preset, 0, { op: 'swapTiles', tileId: 't1', otherId: 't2', scaleContent: true })
+    if (!res.ok) throw new Error(res.error)
+    expect(tileOf(res.preset, 't1')).toMatchObject({ x: t2.x, y: t2.y, w: 3, h: t2.h, source: { zoom: 0.5 } })
+    expect(tileOf(res.preset, 't2')).toMatchObject({ x: 0, y: 0, w: 6, h: 4 })
+  })
+
+  it('moveResize tanpa scaleContent tidak mengubah isi', () => {
+    const removed = applyWallEdit(base(), 0, { op: 'removeTile', tileId: 't2' })
+    if (!removed.ok) throw new Error()
+    const web = setTileSource(removed.preset, 0, 't1', { type: 'web', url: 'https://a.test', zoom: 1, reloadMinutes: 0 })
+    if (!web.ok) throw new Error()
+    const a = applyWallEdit(web.preset, 0, { op: 'moveResize', tileId: 't1', x: 0, y: 0, w: 12, h: 4 })
+    expect(a.ok && tileOf(a.preset, 't1')?.source).toMatchObject({ zoom: 1 })
+    const b = applyWallEdit(web.preset, 0, { op: 'moveResize', tileId: 't1', x: 0, y: 0, w: 12, h: 8, scaleContent: false })
+    expect(b.ok).toBe(false) // t3/t4 masih di bawah -> bertumpuk
+  })
+})
+
+describe('scaleTileContent', () => {
+  const grid = { cols: 12, rows: 8 }
+  const web = { type: 'web' as const, url: 'https://a.test', zoom: 1, reloadMinutes: 0 }
+
+  it('web: rasio terkecil; ticker: rasio tinggi; video tidak diubah', () => {
+    expect(scaleTileContent({ w: 6, h: 4, source: web }, { w: 12, h: 4 }, grid).source).toBe(web)
+    expect(scaleTileContent({ w: 6, h: 4, source: web }, { w: 12, h: 8 }, grid).source).toMatchObject({ zoom: 2 })
+    const clock = { type: 'clock' as const, hour24: true, showDate: true, fontSize: 96 }
+    expect(scaleTileContent({ w: 4, h: 4, source: clock }, { w: 2, h: 4 }, grid).source).toMatchObject({ fontSize: 48 })
+    const rtsp = { type: 'rtsp' as const, url: 'rtsp://cam', transport: 'auto' as const }
+    const cam = { w: 4, h: 4, source: rtsp }
+    expect(scaleTileContent(cam, { w: 2, h: 2 }, grid)).toBe(cam)
+  })
+
+  it('dikecilkan lalu dibesarkan kembali = isi semula (juga setelah kena batas minimum)', () => {
+    let t: Parameters<typeof scaleTileContent>[0] = { w: 6, h: 4, source: web }
+    // kecilkan lebar saja, lalu lebarkan lagi (dulu: min(2, 1) = 1 -> zoom tertinggal 50%)
+    t = { ...scaleTileContent(t, { w: 3, h: 4 }, grid), w: 3, h: 4 }
+    expect(t.source).toMatchObject({ zoom: 0.5 })
+    t = { ...scaleTileContent(t, { w: 6, h: 4 }, grid), w: 6, h: 4 }
+    expect(t.source).toMatchObject({ zoom: 1 })
+    // kecil sekali (zoom terpotong di 25%) lalu kembali besar
+    t = { ...scaleTileContent(t, { w: 1, h: 1 }, grid), w: 1, h: 1 }
+    expect(t.source).toMatchObject({ zoom: 0.25 })
+    t = { ...scaleTileContent(t, { w: 6, h: 4 }, grid), w: 6, h: 4 }
+    expect(t.source).toMatchObject({ zoom: 1 })
+  })
+
+  it('zoom diubah manual -> acuan baru dari ukuran saat itu', () => {
+    let t: Parameters<typeof scaleTileContent>[0] = { w: 6, h: 4, source: web }
+    t = { ...scaleTileContent(t, { w: 3, h: 2 }, grid), w: 3, h: 2 } // zoom 0.5
+    t = { ...t, source: { ...web, zoom: 0.8 } } // pengguna menekan + di bilah panel
+    t = scaleTileContent(t, { w: 6, h: 4 }, grid)
+    expect(t.source).toMatchObject({ zoom: 1.6 })
+  })
+
+  it('acuan memakai pecahan monitor: tetap benar setelah Grid -> Bebas (x8)', () => {
+    let t: Parameters<typeof scaleTileContent>[0] = { w: 6, h: 4, source: web }
+    t = { ...scaleTileContent(t, { w: 3, h: 4 }, grid), w: 3, h: 4 }
+    // Mode Bebas: grid & panel dikali 8, acuan pecahan tidak berubah
+    t = scaleTileContent({ ...t, w: 24, h: 32 }, { w: 48, h: 32 }, { cols: 96, rows: 64 })
+    expect(t.source).toMatchObject({ zoom: 1 })
   })
 })

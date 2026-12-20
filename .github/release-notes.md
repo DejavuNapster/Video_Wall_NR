@@ -11,7 +11,8 @@ Aplikasi desktop video wall multi-monitor: panel halaman web, kamera RTSP, HLS, 
 | macOS Apple Silicon (M1/M2/M3/M4) | `Video_Wall_NR_v<versi>_macOS_arm64.dmg` (atau `.zip`) |
 | macOS Intel | `Video_Wall_NR_v<versi>_macOS_x64.dmg` (atau `.zip`) |
 
-`SHA256SUMS.txt` berisi checksum semua file.
+`SHA256SUMS.txt` berisi checksum semua file. `latest*.yml` dan `*.blockmap` dipakai fitur pembaruan di dalam
+aplikasi, jadi tidak perlu diunduh.
 
 ## Instalasi
 
@@ -45,6 +46,12 @@ xattr -cr "/Applications/Video Wall NR.app"
 
 lalu buka seperti biasa (atau klik-kanan → *Open*).
 
+## Memperbarui
+
+Mulai v0.2.13, versi berikutnya bisa dipasang langsung dari **Operator › Pengaturan › Pembaruan aplikasi** tanpa
+memasang ulang: installer Windows, AppImage, dan `.deb`. Versi portable dan macOS mendapat pemberitahuan dan
+tombol ke halaman unduhan. Dari v0.2.12 atau sebelumnya, pasang installer versi ini sekali seperti biasa.
+
 ## Pemakaian singkat
 
 - Jendela wall tampil layar penuh di setiap monitor; jendela **Operator** untuk preset, rotasi/jadwal, banner, dan pengaturan.
@@ -55,4 +62,5 @@ lalu buka seperti biasa (atau klik-kanan → *Open*).
 - Operator menampilkan pratinjau langsung setiap panel; banner bisa disimpan sebagai templat, dijadwalkan, dan diberi bunyi alarm.
 - Peringatan otomatis ke webhook/Telegram bila panel bermasalah (Operator › Pengaturan).
 - Kendali wall lewat perintah bot Telegram dari mana saja: /status, /foto, /preset, /banner, /darurat, /muatulang, dan lainnya, dengan tombol interaktif dan daftar chat/pengguna yang diizinkan.
+- Geser panel ke slot kosong dan ukurannya menyesuaikan otomatis; lepas di atas panel lain untuk bertukar tempat. Zoom halaman web dan huruf jam/teks berjalan ikut diskalakan saat ukuran panel berubah.
 - Kendali jarak jauh lewat browser (HTTPS) di jaringan lokal (Operator › Pengaturan): preset, banner, navigasi, layar penuh, zoom, ganti URL, dan hapus panel dari ponsel, serta kendali layar dan keyboard panel web seperti remote desktop.

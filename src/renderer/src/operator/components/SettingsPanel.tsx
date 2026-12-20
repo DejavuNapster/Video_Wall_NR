@@ -2,6 +2,7 @@ import type { SidecarState } from '@shared/types'
 import { useOperator } from '../store'
 import { AlertSettings, RemoteSettings, TelegramControlSettings } from './RemoteAlertSettings'
 import { btn, CommitNumber, inputCls, Pill, Row, Section, Switch } from './ui'
+import { UpdateSettings } from './UpdatePanel'
 
 const SIDECAR_LABEL: Record<SidecarState, string> = {
   running: 'Berjalan',
@@ -58,6 +59,8 @@ export function SettingsPanel(): React.JSX.Element | null {
           />
         </Row>
       </Section>
+
+      <UpdateSettings />
 
       <Section title="Pemulihan otomatis" description="Menjaga wall tetap berjalan 24/7 tanpa campur tangan.">
         <Row label="Muat ulang semua panel tiap" hint="Mitigasi kebocoran memori halaman web. 0 = mati. Bisa diganti per panel.">

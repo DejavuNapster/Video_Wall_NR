@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { panelGeometry, stripHeight, TOOLBAR_H, wallArea } from '@shared/panelGeometry'
+import type { URect } from '@shared/snap'
+import type { MonitorLayout, Rect, Tile } from '@shared/types'
+import { scaleTileContent } from '@shared/contentScale'
 import { BannerOverlay } from './components/BannerOverlay'
 import { Panel } from './components/Panel'
 import { Toast } from './components/Toast'
 import { Toolbar } from './components/Toolbar'
 import { useWall } from './store'
-import { usePanelDrag } from './useDrag'
+import { usePanelDrag, type DragPreview } from './useDrag'
 import { focusUrlInput } from './urlInputs'
 
 function useWindowSize(): { width: number; height: number } {
@@ -101,19 +104,112 @@ export function App(): React.JSX.Element | null {
       )}
 
       {preview && monitor && (
-        <div
-          className={`pointer-events-none absolute rounded-sm border-2 ${
-            preview.valid ? 'border-sky-400 bg-sky-400/15' : 'border-red-500 bg-red-500/20'
-          }`}
-          style={(() => {
-            const f = panelGeometry(preview.rect, monitor, size, true, stripInset).frame
-            return { left: f.x, top: f.y, width: f.width, height: f.height }
-          })()}
+        <DragGhost
+          preview={preview}
+          monitor={monitor}
+          frameOf={(r) => panelGeometry(r, monitor, size, true, stripInset).frame}
+          autoScale={state.wall.autoScale}
         />
       )}
 
       <Toast displayMode={displayMode} />
       {bannerEl}
     </>
+  )
+}
+
+/** Ringkasan perubahan ukuran isi (zoom / huruf) bila "Skala isi" aktif, mis. "Zoom 100% → 50%". */
+function contentScaleHint(tile: Tile, to: URect, grid: { cols: number; rows: number }): string | null {
+  const source = tile.source
+  const next = scaleTileContent(tile, to, grid).source
+  if (next === source) return null
+  if (source.type === 'web' && next.type === 'web' && next.zoom !== source.zoom) {
+    return `Zoom ${Math.round(source.zoom * 100)}% → ${Math.round(next.zoom * 100)}%`
+  }
+  if ((source.type === 'clock' || source.type === 'ticker') && next.type === source.type && next.fontSize !== source.fontSize) {
+    return `Huruf ${source.fontSize} → ${next.fontSize} px`
+  }
+  return null
+}
+
+const MODE_TEXT: Record<DragPreview['mode'], string> = {
+  move: 'Geser',
+  fit: 'Isi slot kosong',
+  swap: 'Tukar panel',
+  resize: 'Ubah ukuran'
+}
+
+/** Kotak bayangan saat menggeser / mengubah ukuran panel, plus kotak tujuan panel yang ditukar. */
+function DragGhost({
+  preview,
+  monitor,
+  frameOf,
+  autoScale
+}: {
+  preview: DragPreview
+  monitor: MonitorLayout
+  frameOf: (r: URect) => Rect
+  autoScale: boolean
+}): React.JSX.Element {
+  const f = frameOf(preview.rect)
+  const tile = monitor.tiles.find((t) => t.id === preview.tileId)
+  const other = preview.swap ? monitor.tiles.find((t) => t.id === preview.swap!.tileId) : undefined
+  const tone = !preview.valid
+    ? 'border-red-500 bg-red-500/20'
+    : preview.mode === 'swap'
+      ? 'border-amber-400 bg-amber-400/15'
+      : preview.mode === 'fit'
+        ? 'border-emerald-400 bg-emerald-400/15'
+        : 'border-sky-400 bg-sky-400/15'
+
+  const lines: string[] = []
+  if (!preview.valid) lines.push('Bertumpuk — tidak bisa ditaruh di sini')
+  else if (preview.mode === 'swap') lines.push(`Tukar dengan ${other?.label || 'panel ini'}`)
+  else lines.push(`${MODE_TEXT[preview.mode]} · ${preview.rect.w}×${preview.rect.h}`)
+  if (preview.valid && autoScale && tile) {
+    const hint = contentScaleHint(tile, preview.rect, monitor)
+    if (hint) lines.push(hint)
+  }
+  if (preview.mode === 'move' || preview.mode === 'fit') {
+    lines.push(monitor.layoutMode === 'free' ? 'Shift: isi penuh slot kosong' : 'Shift: pertahankan ukuran')
+  }
+  const small = f.width < 160 || f.height < 70
+
+  return (
+    <>
+      {preview.swap && (
+        <SwapGhost frame={frameOf(preview.swap.rect)} label={other?.label || 'Panel'} hint={autoScale && other ? contentScaleHint(other, preview.swap.rect, monitor) : null} />
+      )}
+      <div
+        className={`pointer-events-none absolute flex items-center justify-center overflow-hidden rounded-sm border-2 ${tone}`}
+        style={{ left: f.x, top: f.y, width: f.width, height: f.height }}
+      >
+        {!small && (
+          <div className="flex max-w-full flex-col items-center gap-0.5 rounded bg-slate-950/85 px-2 py-1 text-center text-xs text-slate-100 shadow">
+            {lines.map((l, i) => (
+              <span key={i} className={`truncate ${i === 0 ? 'font-medium' : 'text-[11px] text-slate-400'}`}>
+                {l}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
+
+function SwapGhost({ frame, label, hint }: { frame: Rect; label: string; hint: string | null }): React.JSX.Element {
+  return (
+    <div
+      className="pointer-events-none absolute flex items-center justify-center overflow-hidden rounded-sm border-2 border-dashed border-amber-400/80 bg-amber-400/10"
+      style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
+    >
+      {frame.width >= 120 && frame.height >= 50 && (
+        <div className="flex max-w-full flex-col items-center rounded bg-slate-950/85 px-2 py-1 text-center text-xs text-amber-200">
+          <span className="truncate">{label} pindah ke sini</span>
+          {hint && <span className="truncate text-[11px] text-slate-400">{hint}</span>}
+        </div>
+      )}
+    </div>
   )
 }

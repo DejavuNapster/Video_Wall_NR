@@ -12,6 +12,7 @@ import type {
   TileSchema,
   WallSettingsSchema
 } from './schema'
+import type { UpdateStatus } from './update'
 
 export type Source = z.infer<typeof SourceSchema>
 export type Tile = z.infer<typeof TileSchema>
@@ -115,6 +116,8 @@ export interface AppState {
   /** Token bot Telegram untuk peringatan sudah tersimpan (nilainya tidak pernah dikirim ke UI). */
   telegramTokenSet: boolean
   telegram: TelegramStatus
+  /** Status pembaruan aplikasi (versi baru, unduhan, siap dipasang). */
+  update: UpdateStatus
 }
 
 /** Status kendali lewat bot Telegram. */

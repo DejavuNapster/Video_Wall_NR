@@ -4,6 +4,32 @@ Semua perubahan penting pada Video Wall NR dicatat di berkas ini, versi terbaru 
 setiap versi juga ditampilkan di halaman [Releases](https://github.com/DejavuNapster/Video_Wall_NR/releases).
 Versi 0.2.3 dan 0.2.4 hanya dicatat di sini dan tidak tersedia untuk diunduh.
 
+## [0.2.13] - 2026-12-20
+
+### Ditambahkan
+
+- **Pembaruan aplikasi tanpa pasang ulang** (Operator › Pengaturan › Pembaruan aplikasi). Versi baru diperiksa
+  saat aplikasi mulai lalu setiap 6 jam, diunduh di latar belakang dengan progres, lalu dipasang lewat tombol
+  **Pasang & mulai ulang**: preset disimpan, MediaMTX dihentikan, wall ditutup, installer berjalan, dan aplikasi
+  terbuka kembali otomatis. Aplikasi tidak pernah memasang atau me-restart sendiri. Header Operator menampilkan
+  lencana saat ada versi baru, dan catatan rilisnya bisa dibaca langsung. Berlaku untuk installer Windows,
+  AppImage, dan `.deb`. Versi portable dan macOS mendapat pemberitahuan dan tombol ke halaman unduhan.
+  Versi yang sudah terpasang sebelumnya perlu dipasang ulang sekali dengan installer versi ini.
+- **Geser panel ke slot kosong: ukuran menyesuaikan otomatis.** Panel yang dilepas di area kosong mengisi slot
+  kosong di bawah kursor. Di Mode Grid panel selalu mengisi penuh slot itu; di Mode Bebas ukuran dipertahankan
+  selama muat dan baru menyesuaikan slot bila tidak muat. Tahan **Shift** saat menggeser untuk membalik perilaku
+  ini. Panel juga tidak lagi "merah/ditolak" saat menyenggol tetangga: panel digeser ke posisi terdekat yang muat.
+- **Tukar panel**: lepas panel di atas panel lain untuk menukar tempat dan ukuran keduanya.
+- **Skala isi** (toolbar wall, aktif bawaan): saat ukuran panel berubah (ubah ukuran, isi slot, tukar), zoom
+  halaman web dan ukuran huruf jam/ticker ikut diskalakan sebanding ukuran panel.
+- Pratinjau seret kini menampilkan jenis aksi (Geser / Isi slot kosong / Tukar panel / Ubah ukuran), ukuran
+  baru, dan perubahan zoom/huruf yang akan diterapkan.
+
+### Diperbaiki
+
+- Jam dan teks berjalan tidak lagi terpotong di panel kecil: isinya diperkecil otomatis agar muat.
+- Pesan "Panel kosong" / "Gagal memuat" tampil ringkas di panel kecil (pesan error lengkap di tooltip).
+
 ## [0.2.12] - 2026-11-17
 
 ### Ditambahkan

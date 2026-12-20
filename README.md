@@ -314,6 +314,11 @@ git tag v0.2.8
 git push origin main v0.2.8
 ```
 
+Rilis juga memuat `latest.yml`, `latest-linux.yml`, `latest-mac.yml`, dan `*.blockmap`: file inilah yang dibaca
+fitur **Pembaruan aplikasi** di Operator. Jangan dihapus dari halaman rilis, dan jangan menerbitkan rilis manual
+tanpa file ini, karena aplikasi yang sudah terpasang tidak akan bisa memperbarui dirinya. Alamat repositori
+pembaruan ada di `publish` (`electron-builder.yml`) dan `UPDATE_REPO` (`src/shared/update.ts`); keduanya harus sama.
+
 Ikon Windows memakai `build/icon.ico` yang sudah jadi; Linux/macOS memakai `build/icon.png` (512×512).
 Installer belum ditandatangani: Windows SmartScreen memperingatkan saat pertama dijalankan, dan macOS hanya diberi
 tanda tangan ad-hoc (`build/afterPack.cjs`) sehingga Gatekeeper perlu dibuka sekali
@@ -332,6 +337,24 @@ terpasang**: Windows akan menganggapnya aplikasi lain (dua entri uninstall/short
 - **Linux lain**: `chmod +x Video_Wall_NR_v<versi>_Linux_x86_64.AppImage` lalu jalankan.
 - **macOS**: buka `.dmg` (`macOS_arm64` untuk Apple Silicon, `macOS_x64` untuk Intel), seret ke *Applications*, lalu
   `xattr -cr "/Applications/Video Wall NR.app"` sekali sebelum dibuka.
+
+### Memperbarui aplikasi
+
+Mulai versi yang memuat fitur ini, aplikasi bisa diperbarui dari **Operator › Pengaturan › Pembaruan aplikasi**
+tanpa memasang ulang. Versi baru diperiksa saat aplikasi mulai lalu setiap 6 jam, diunduh di latar belakang, dan
+**baru dipasang saat operator menekan "Pasang & mulai ulang"**. Wall berjalan 24/7, jadi aplikasi tidak pernah
+me-restart sendiri. Saat dipasang, aplikasi menyimpan preset, menghentikan MediaMTX, menutup wall, menjalankan
+installer, lalu terbuka kembali otomatis.
+
+| Instalasi | Pembaruan |
+|---|---|
+| Windows installer (`_Setup.exe`) | Langsung dari aplikasi (Windows meminta izin administrator) |
+| Linux AppImage | Langsung dari aplikasi |
+| Linux `.deb` | Langsung dari aplikasi (meminta password administrator lewat `pkexec`) |
+| Windows portable, macOS | Hanya pemberitahuan + tombol ke halaman unduhan (macOS belum ditandatangani Apple) |
+
+Versi yang terpasang **sebelum** fitur ini ada (v0.2.12 ke bawah) perlu dipasang ulang sekali dengan installer
+versi baru. Setelah itu pembaruan berikutnya bisa langsung dari aplikasi.
 
 ### X11 vs Wayland
 

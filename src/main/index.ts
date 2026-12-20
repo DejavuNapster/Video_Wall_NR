@@ -29,6 +29,7 @@ import { MediaMtxSidecar } from './sidecar'
 import { StateHub } from './state'
 import { PresetStore, SettingsStore } from './store'
 import { TelegramControl } from './telegram/bot'
+import { UpdateService } from './updater'
 import { WallController } from './wall'
 import { registerWallHandlers } from './wallHandlers'
 
@@ -59,6 +60,14 @@ process.on('unhandledRejection', (reason) => log.error('unhandledRejection', rea
 
 let operatorWin: BrowserWindow | null = null
 let shuttingDown = false
+/** Sedang memasang pembaruan: jangan keluar saat semua jendela ditutup — installer dijalankan setelahnya. */
+let holdForUpdate = false
+
+/** Jalankan ulang aplikasi (AppImage: execPath menunjuk mount sementara yang hilang saat proses ini keluar). */
+function relaunchApp(): void {
+  app.relaunch(process.env['APPIMAGE'] ? { execPath: process.env['APPIMAGE'] } : undefined)
+  app.exit(0)
+}
 /** Wall di-pin (selalu di atas)? Operator lalu diberi tingkat yang sama agar tidak tertutup wall. */
 let wallPinned = (): boolean => false
 
@@ -92,6 +101,15 @@ async function bootstrap(): Promise<void> {
   let banner: BannerController | null = null
   let remote: RemoteServer | null = null
   let telegram: TelegramControl | null = null
+  const updater = new UpdateService({
+    settings: () => settings.get().updates,
+    onChange: () => hub?.notify(),
+    prepareQuit: async () => {
+      holdForUpdate = true
+      await gracefulShutdown()
+    },
+    relaunch: relaunchApp
+  })
   let telegramTokenSet = await vault.has(VAULT_TELEGRAM_TOKEN)
 
   /**
@@ -126,7 +144,8 @@ async function bootstrap(): Promise<void> {
     banner: () => banner?.get() ?? null,
     remote: () => remote?.status() ?? { running: false, urls: [], passwordSet: false },
     telegramTokenSet: () => telegramTokenSet,
-    telegram: () => telegram?.status() ?? { running: false }
+    telegram: () => telegram?.status() ?? { running: false },
+    update: () => updater.get()
   })
   sidecar.on('state', () => hub?.notify())
   banner = new BannerController({
@@ -197,6 +216,7 @@ async function bootstrap(): Promise<void> {
     if (patch.bannerSchedule || patch.bannerTemplates) bannerScheduler.restart()
     if (patch.remote) await remoteServer.apply()
     if (patch.telegram) await telegramCtl.apply()
+    if (patch.updates) updater.settingsChanged()
     if (patch.mediaMtxEnabled !== undefined && patch.mediaMtxEnabled !== cur.mediaMtx.enabled) {
       void sidecar
         .stop()
@@ -366,6 +386,7 @@ async function bootstrap(): Promise<void> {
     },
     remote: remoteServer,
     alerts: alertMonitor,
+    updater,
     secretsChanged: async () => {
       telegramTokenSet = await vault.has(VAULT_TELEGRAM_TOKEN)
       await telegramCtl.apply()
@@ -384,6 +405,7 @@ async function bootstrap(): Promise<void> {
   displays.start()
   wall.start()
   alertMonitor.start()
+  updater.start()
   bannerScheduler.restart()
   void remoteServer.apply().catch((err) => log.error('kendali jarak jauh gagal mulai', err))
   void telegramCtl.apply().catch((err) => log.error('kendali Telegram gagal mulai', err))
@@ -419,10 +441,11 @@ async function bootstrap(): Promise<void> {
   globalShortcut.register('CommandOrControl+Alt+W', () => wall.showWalls())
   globalShortcut.register('CommandOrControl+Alt+Q', () => app.quit())
 
-  app.on('before-quit', (event) => {
-    if (shuttingDown) return
+  /** Matikan semua komponen dengan rapi (simpan preset, tutup wall, hentikan MediaMTX). Dipakai keluar biasa & update. */
+  let shutdownTask: Promise<void> | null = null
+  const gracefulShutdown = (): Promise<void> => {
+    if (shutdownTask) return shutdownTask
     shuttingDown = true
-    event.preventDefault()
     globalShortcut.unregisterAll()
     displays.stop()
     rotation?.stop()
@@ -430,15 +453,20 @@ async function bootstrap(): Promise<void> {
     banner?.stop()
     alertMonitor.stop()
     bannerScheduler.stop()
+    updater.stop()
     // Simpan perubahan wall yang masih tertunda sebelum menutup.
-    void svc
+    shutdownTask = svc
       .flush()
       .catch(() => undefined)
       .then(() => Promise.allSettled([wall.shutdown(), sidecar.stop(), remoteServer.stop(), telegramCtl.stop()]))
-      .finally(() => {
-        forceCloseOperator(operatorWin)
-        app.quit()
-      })
+      .then(() => forceCloseOperator(operatorWin))
+    return shutdownTask
+  }
+
+  app.on('before-quit', (event) => {
+    if (shuttingDown) return
+    event.preventDefault()
+    void gracefulShutdown().finally(() => app.quit())
   })
 }
 
@@ -457,7 +485,9 @@ if (x11Args) {
     app.quit()
   } else {
     app.on('second-instance', showOperator)
-    app.on('window-all-closed', () => app.quit())
+    app.on('window-all-closed', () => {
+      if (!holdForUpdate) app.quit()
+    })
     void app.whenReady().then(bootstrap).catch((err) => {
       log.error('bootstrap gagal', err)
       app.exit(1)

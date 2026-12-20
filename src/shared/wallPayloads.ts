@@ -30,6 +30,7 @@ export const WallSettingsPatchSchema = z
     pinned: z.boolean(),
     showBezel: z.boolean(),
     snap: z.boolean(),
+    autoScale: z.boolean(),
     rotation: RotationPatchSchema
   })
   .partial()
@@ -54,11 +55,13 @@ export const SettingsPatchSchema = z
         pinned: z.boolean(),
         showBezel: z.boolean(),
         snap: z.boolean(),
+        autoScale: z.boolean(),
         rotation: RotationPatchSchema,
         schedule: ScheduleEntrySchema.array().max(48)
       })
       .partial()
       .strict(),
+    updates: z.object({ autoCheck: z.boolean(), autoDownload: z.boolean() }).partial().strict(),
     bannerTemplates: BannerTemplateSchema.array().max(50),
     bannerSchedule: BannerScheduleEntrySchema.array().max(48),
     alerts: AlertSettingsPatchSchema,
@@ -70,12 +73,12 @@ export const SettingsPatchSchema = z
 export type SettingsPatch = z.infer<typeof SettingsPatchSchema>
 
 /**
- * Gabungkan patch ke pengaturan sekarang (`wall`, `wall.rotation`, `mediaMtx`, `alerts`, `remote`, dan `telegram` digabung,
+ * Gabungkan patch ke pengaturan sekarang (`wall`, `wall.rotation`, `mediaMtx`, `alerts`, `remote`, `telegram`, dan `updates` digabung,
  * bukan diganti).
  * `autostart` diabaikan di sini: itu pengaturan OS, bukan isi settings.json.
  */
 export function mergeSettings(cur: Settings, patch: SettingsPatch): Settings {
-  const { autostart: _autostart, mediaMtxEnabled, excludePrimaryFromWall, wall, alerts, remote, telegram, ...rest } = patch
+  const { autostart: _autostart, mediaMtxEnabled, excludePrimaryFromWall, wall, alerts, remote, telegram, updates, ...rest } = patch
   const next: Settings = { ...cur, ...rest }
   if (excludePrimaryFromWall === null) delete next.excludePrimaryFromWall
   else if (excludePrimaryFromWall !== undefined) next.excludePrimaryFromWall = excludePrimaryFromWall
@@ -83,6 +86,7 @@ export function mergeSettings(cur: Settings, patch: SettingsPatch): Settings {
   if (alerts) next.alerts = { ...cur.alerts, ...alerts }
   if (remote) next.remote = { ...cur.remote, ...remote }
   if (telegram) next.telegram = { ...cur.telegram, ...telegram }
+  if (updates) next.updates = { ...cur.updates, ...updates }
   if (wall) {
     const { rotation, ...wallRest } = wall
     next.wall = { ...cur.wall, ...wallRest, rotation: { ...cur.wall.rotation, ...rotation } }

@@ -1,6 +1,7 @@
 import type { SidecarState } from '@shared/types'
 import { type Tab, useOperator } from '../store'
 import { btn, Pill } from './ui'
+import { UpdateBadge } from './UpdatePanel'
 
 const SIDECAR: Record<SidecarState, { tone: 'ok' | 'warn' | 'error' | 'muted'; text: string }> = {
   running: { tone: 'ok', text: 'RTSP siap' },
@@ -43,6 +44,7 @@ export function Header(): React.JSX.Element {
         </Pill>
 
         <div className="ml-auto flex items-center gap-2">
+          <UpdateBadge />
           {app.banner && (
             <button className="rounded-md bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-500" onClick={() => setTab('banner')}>
               ● Banner aktif
@@ -90,6 +92,9 @@ export function Header(): React.JSX.Element {
             {t.label}
             {t.id === 'otomatisasi' && automation && <Pill tone="info">{automation}</Pill>}
             {t.id === 'banner' && app.banner && <span className="h-2 w-2 rounded-full bg-red-500" />}
+            {t.id === 'pengaturan' && (app.update.phase === 'available' || app.update.phase === 'downloaded') && (
+              <span className="h-2 w-2 rounded-full bg-sky-400" title="Versi baru tersedia" />
+            )}
           </button>
         ))}
       </nav>

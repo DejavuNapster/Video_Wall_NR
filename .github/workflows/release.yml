@@ -56,6 +56,12 @@ jobs:
       - name: Paket installer
         run: npx electron-builder ${{ matrix.target }} --publish never
 
+      # Pembaruan di dalam aplikasi membaca latest*.yml dari halaman Releases: rilis tanpa file ini tidak bisa
+      # dipasang lewat tombol "Pasang & mulai ulang".
+      - name: Pastikan file pembaruan otomatis ada
+        shell: bash
+        run: ls dist/latest*.yml && cat dist/latest*.yml
+
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.name }}
@@ -66,6 +72,8 @@ jobs:
             dist/*.AppImage
             dist/*.dmg
             dist/*.zip
+            dist/*.blockmap
+            dist/latest*.yml
 
   release:
     name: Terbitkan rilis

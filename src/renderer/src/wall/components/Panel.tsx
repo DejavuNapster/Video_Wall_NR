@@ -68,10 +68,11 @@ function PanelBody({ tile, rect, status, edit }: { tile: Tile; rect: Rect; statu
 
   if (tile.source.type === 'empty') {
     if (!edit) return <></>
+    const tiny = rect.width < 140 || rect.height < 48
     return (
-      <div style={box(rect)} onMouseDown={select} className="flex flex-col items-center justify-center gap-1 text-center">
-        <span className="text-sm text-sky-300/90">Panel kosong</span>
-        <span className="text-xs text-sky-300/70">Ketik URL di bilah atas panel</span>
+      <div style={box(rect)} onMouseDown={select} className="flex flex-col items-center justify-center gap-1 overflow-hidden p-1 text-center">
+        <span className={`${tiny ? 'text-xs' : 'text-sm'} text-sky-300/90`}>Panel kosong</span>
+        {!tiny && <span className="text-xs text-sky-300/70">Ketik URL di bilah atas panel</span>}
       </div>
     )
   }
@@ -79,14 +80,17 @@ function PanelBody({ tile, rect, status, edit }: { tile: Tile; rect: Rect; statu
   const error = status?.lastError ?? 'Gagal memuat'
   const certError = /ERR_CERT_|CERT_/i.test(error)
   const ignoring = tile.source.type !== 'rtsp' && !isNativeSource(tile.source) && tile.source.ignoreCertErrors === true
+  // Panel kecil: hanya judul + tombol; pesan error lengkap tetap ada di tooltip.
+  const compact = rect.height < 110 || rect.width < 200
   return (
     <div
       style={box(rect)}
       onMouseDown={select}
-      className="flex flex-col items-center justify-center gap-2 overflow-hidden bg-slate-950 p-3 text-center"
+      title={compact ? error : undefined}
+      className={`flex flex-col items-center justify-center overflow-hidden bg-slate-950 text-center ${compact ? 'gap-1 p-1' : 'gap-2 p-3'}`}
     >
-      <span className="text-sm font-medium text-red-300">{status?.state === 'crashed' ? 'Panel crash' : 'Gagal memuat'}</span>
-      <span className="max-w-full break-words text-xs text-slate-400">{error}</span>
+      <span className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-red-300`}>{status?.state === 'crashed' ? 'Panel crash' : 'Gagal memuat'}</span>
+      {!compact && <span className="max-w-full break-words text-xs text-slate-400">{error}</span>}
       <div className="flex flex-wrap justify-center gap-2">
         <button className={btn} onClick={() => void run(window.wallApi.reloadTile(tile.id))}>
           Coba lagi
@@ -97,7 +101,7 @@ function PanelBody({ tile, rect, status, edit }: { tile: Tile; rect: Rect; statu
             title="Terima sertifikat HTTPS panel ini walau tidak valid (mis. diakses lewat IP). Hanya untuk server tepercaya."
             onClick={() => void run(window.wallApi.edit({ op: 'setIgnoreCert', tileId: tile.id, value: true }))}
           >
-            Abaikan sertifikat untuk panel ini
+            {compact ? 'Abaikan sertifikat' : 'Abaikan sertifikat untuk panel ini'}
           </button>
         )}
       </div>
@@ -137,7 +141,7 @@ function PanelBar({
       className={`flex items-center gap-1 overflow-hidden px-1 ${active ? 'bg-slate-800' : 'bg-slate-900'}`}
     >
       <span
-        title="Seret untuk memindah panel"
+        title="Seret untuk memindah panel. Lepas di area kosong: ukuran menyesuaikan slot. Lepas di atas panel lain: tukar tempat. Shift: balik perilaku isi slot, Alt: matikan magnet, Esc: batal."
         onPointerDown={(e) => onBeginDrag(e, tile.id, 'move')}
         className="flex h-6 w-5 shrink-0 cursor-grab items-center justify-center text-slate-500 hover:text-slate-200 active:cursor-grabbing"
       >

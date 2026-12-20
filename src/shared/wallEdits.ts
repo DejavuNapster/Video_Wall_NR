@@ -3,6 +3,7 @@ import { addTile, removeTile } from './editor'
 import { MAX_GRID, SourceSchema } from './schema'
 import { overlapsAny } from './snap'
 import { applyTemplate, TEMPLATE_IDS } from './templates'
+import { scaleTileContent } from './contentScale'
 import { isNativeSource } from './native'
 import type { EditResult, MonitorLayout, Preset, Source, Tile } from './types'
 
@@ -24,7 +25,10 @@ export const WallEditSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('removeTile'), tileId }),
   /** `near`: panel yang dibelah dua bila monitor penuh (panel aktif / panel asal tab baru). */
   z.object({ op: z.literal('addTile'), near: tileId.optional() }),
-  z.object({ op: z.literal('moveResize'), tileId, x: int.min(0), y: int.min(0), w: int.min(1), h: int.min(1) }),
+  /** `scaleContent`: ukuran isi (zoom web, huruf jam/ticker) ikut diskalakan sebanding perubahan ukuran panel. */
+  z.object({ op: z.literal('moveResize'), tileId, x: int.min(0), y: int.min(0), w: int.min(1), h: int.min(1), scaleContent: z.boolean().optional() }),
+  /** Tukar tempat dan ukuran dua panel (seret panel ke atas panel lain). */
+  z.object({ op: z.literal('swapTiles'), tileId, otherId: tileId, scaleContent: z.boolean().optional() }),
   z.object({ op: z.literal('setLayoutMode'), mode: z.enum(['grid', 'free']) }),
   z.object({ op: z.literal('setBezel'), cols: int.min(1).max(8), rows: int.min(1).max(8) }),
   z.object({ op: z.literal('applyTemplate'), template: z.enum(TEMPLATE_IDS) })
@@ -54,7 +58,17 @@ function withTile(preset: Preset, slot: number, id: string, fn: (t: Tile) => Til
 
 export function setTileSource(preset: Preset, slot: number, id: string, source: Source): EditResult {
   if (!tileIn(preset, slot, id)) return NOT_FOUND
-  return { ok: true, preset: withTile(preset, slot, id, (t) => ({ ...t, source })) }
+  // Jenis sumber berganti (mis. web -> jam): acuan Skala isi lama (zoom vs ukuran huruf) tidak berlaku lagi.
+  return {
+    ok: true,
+    preset: withTile(preset, slot, id, ({ scaleBase, ...t }) =>
+      scaleBase && t.source.type === source.type ? { ...t, scaleBase, source } : { ...t, source }
+    )
+  }
+}
+
+function placeTile(t: Tile, rect: { x: number; y: number; w: number; h: number }, scale: boolean | undefined, grid: { cols: number; rows: number }): Tile {
+  return { ...(scale ? scaleTileContent(t, rect, grid) : t), ...rect }
 }
 
 function hasOverlap(tiles: readonly Tile[]): boolean {
@@ -143,7 +157,23 @@ export function applyWallEdit(preset: Preset, slot: number, edit: PanelEdit): Ed
       if (overlapsAny(rect, m.tiles.filter((t) => t.id !== edit.tileId))) {
         return { ok: false, error: 'Panel bertumpuk dengan panel lain' }
       }
-      return { ok: true, preset: withTile(preset, slot, edit.tileId, (t) => ({ ...t, ...rect })) }
+      return { ok: true, preset: withTile(preset, slot, edit.tileId, (t) => placeTile(t, rect, edit.scaleContent, m)) }
+    }
+    case 'swapTiles': {
+      const a = tileIn(preset, slot, edit.tileId)
+      const b = tileIn(preset, slot, edit.otherId)
+      if (!a || !b) return NOT_FOUND
+      if (a.id === b.id) return { ok: true, preset }
+      const grid = monitorOf(preset, slot)!
+      const ra = { x: a.x, y: a.y, w: a.w, h: a.h }
+      const rb = { x: b.x, y: b.y, w: b.w, h: b.h }
+      return {
+        ok: true,
+        preset: withMonitor(preset, slot, (m) => ({
+          ...m,
+          tiles: m.tiles.map((t) => (t.id === a.id ? placeTile(t, rb, edit.scaleContent, grid) : t.id === b.id ? placeTile(t, ra, edit.scaleContent, grid) : t))
+        }))
+      }
     }
     case 'setLayoutMode':
       return changeLayoutMode(preset, slot, edit.mode)

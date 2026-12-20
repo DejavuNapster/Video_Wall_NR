@@ -121,5 +121,14 @@ linux:
 # validasi config gagal.) Di runtime kiosk: Electron AppImage memuat
 # chrome-sandbox SUID; bila target tidak punya SUID, jalankan dengan `--no-sandbox`.
 
-# Tidak publish ke anywhere (build lokal / internal).
-publish: null
+# Sumber pembaruan di dalam aplikasi (electron-updater, lihat src/main/updater.ts dan UPDATE_REPO di
+# src/shared/update.ts — keduanya harus sama). Dengan `publish` terisi, electron-builder:
+#   - menanam resources/app-update.yml di aplikasi (alamat rilis yang diperiksa updater), dan
+#   - menulis dist/latest.yml (Windows), dist/latest-linux.yml, dist/latest-mac.yml + *.blockmap
+#     yang WAJIB ikut diunggah ke halaman Releases (lihat .github/workflows/release.yml).
+# Build tetap memakai `--publish never`: unggahan dilakukan workflow, bukan electron-builder.
+publish:
+  provider: github
+  owner: DejavuNapster
+  repo: Video_Wall_NR
+  releaseType: release

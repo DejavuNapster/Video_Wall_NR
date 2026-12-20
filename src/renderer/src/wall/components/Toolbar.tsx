@@ -104,6 +104,15 @@ export function Toolbar({ state }: { state: WallUiState }): React.JSX.Element {
           Magnet
         </label>
       )}
+      {monitor && (
+        <label
+          className="flex shrink-0 items-center gap-1 text-xs text-slate-300"
+          title="Skala isi: saat ukuran panel berubah (ubah ukuran, isi slot kosong, tukar panel), zoom halaman web dan ukuran huruf jam/ticker ikut menyesuaikan"
+        >
+          <input type="checkbox" checked={wall.autoScale} onChange={(e) => settings({ autoScale: e.target.checked })} />
+          Skala isi
+        </label>
+      )}
       <label className="flex shrink-0 items-center gap-1 text-xs text-slate-300" title="Tampilkan garis bezel di Mode Atur">
         <input type="checkbox" checked={wall.showBezel} onChange={(e) => settings({ showBezel: e.target.checked })} />
         Bezel

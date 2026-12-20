@@ -1,6 +1,7 @@
 import { app, type BrowserWindow } from 'electron'
 import { IPC } from '@shared/ipc'
 import type { AppState, AutostartStatus, LiveBanner, PlatformInfo, Preset, PresetMeta, RemoteStatus, TelegramStatus } from '@shared/types'
+import type { UpdateStatus } from '@shared/update'
 import { flags, platformWarnings } from './config'
 import type { DisplayManager } from './displays'
 import type { MediaMtxSidecar } from './sidecar'
@@ -23,6 +24,7 @@ export interface StateHubDeps {
   remote: () => RemoteStatus
   telegramTokenSet: () => boolean
   telegram: () => TelegramStatus
+  update: () => UpdateStatus
 }
 
 /** Mengumpulkan state aplikasi dan mengirimkannya ke UI operator (dibatasi ~5x per detik). */
@@ -65,7 +67,8 @@ export class StateHub {
       autostart: this.deps.autostart(),
       remote: this.deps.remote(),
       telegramTokenSet: this.deps.telegramTokenSet(),
-      telegram: this.deps.telegram()
+      telegram: this.deps.telegram(),
+      update: this.deps.update()
     }
   }
 

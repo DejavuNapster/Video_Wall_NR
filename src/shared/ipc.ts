@@ -19,6 +19,10 @@ export const IPC = {
   setRemotePassword: 'op:remote:password',
   setTelegramToken: 'op:alert:telegram-token',
   testAlert: 'op:alert:test',
+  updateCheck: 'op:update:check',
+  updateDownload: 'op:update:download',
+  updateInstall: 'op:update:install',
+  updateOpenPage: 'op:update:open-page',
   videoGetConfig: 'video:get-config',
   videoHeartbeat: 'video:heartbeat',
   wallGetState: 'wall:get-state',
@@ -95,6 +99,14 @@ export interface OperatorApi {
   setTelegramToken(token: string): Promise<Result>
   /** Kirim pesan uji ke saluran peringatan. */
   testAlert(): Promise<Result>
+  /** Periksa versi baru di halaman Releases sekarang. */
+  updateCheck(): Promise<Result>
+  /** Unduh versi baru (hanya instalasi yang bisa memperbarui sendiri). */
+  updateDownload(): Promise<Result>
+  /** Tutup aplikasi dengan rapi, pasang versi yang sudah diunduh, lalu jalankan ulang. */
+  updateInstall(): Promise<Result>
+  /** Buka halaman unduhan versi terbaru di browser. */
+  updateOpenPage(): Promise<Result>
 }
 
 /** API yang diekspos ke halaman pemutar video lokal. */

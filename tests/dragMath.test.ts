@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeDrag } from '@shared/dragMath'
+import { computeDrag, largestFreeRect } from '@shared/dragMath'
 
 // Mode Bebas 96x64, 1 unit = 16 px; panel lain di 48..96; garis bezel di 48.
 const monitor = {
@@ -42,5 +42,61 @@ describe('computeDrag', () => {
     expect(computeDrag({ ...base, kind: 'move', snap: false }, -500, -500).rect).toMatchObject({ x: 0, y: 0 })
     expect(computeDrag({ ...base, kind: { right: true }, snap: false }, -5000, 0).rect.w).toBe(1)
     expect(computeDrag({ ...base, kind: 'move', snap: false }, 0, 5000).rect.y).toBe(32)
+  })
+})
+
+describe('computeDrag: geser ke slot kosong / tukar panel', () => {
+  // Grid 12x8: kiri penuh setinggi monitor (a), kanan atas (b), kanan bawah kosong 6x4.
+  const grid = {
+    cols: 12,
+    rows: 8,
+    bezel: { cols: 1, rows: 1 },
+    tiles: [
+      { id: 'a', x: 0, y: 0, w: 6, h: 8 },
+      { id: 'b', x: 6, y: 0, w: 6, h: 4 }
+    ]
+  }
+  const unit = { x: 100, y: 100 }
+  const dragA = { tileId: 'a', kind: 'move' as const, start: { x: 0, y: 0, w: 6, h: 8 }, monitor: grid, unit, snap: false, snapPx: 12 }
+
+  it('panel besar yang dilepas di slot kecil menyesuaikan ukuran slot', () => {
+    // pegang di (3,6), geser ke sel (9,6): slot kosong kanan bawah 6x4
+    const r = computeDrag({ ...dragA, grab: { x: 3.5, y: 6.5 }, fill: false }, 600, 0)
+    expect(r).toMatchObject({ mode: 'fit', valid: true, rect: { x: 6, y: 4, w: 6, h: 4 } })
+  })
+
+  it('dilepas di atas panel lain = tukar tempat dan ukuran', () => {
+    const r = computeDrag({ ...dragA, grab: { x: 3.5, y: 1.5 }, fill: false }, 600, 0)
+    expect(r).toMatchObject({ mode: 'swap', valid: true, rect: { x: 6, y: 0, w: 6, h: 4 }, swap: { tileId: 'b', rect: { x: 0, y: 0, w: 6, h: 8 } } })
+  })
+
+  it('Mode Grid (fill): panel kecil mengisi penuh slot kosong yang lebih besar', () => {
+    const monitor = { ...grid, tiles: [{ id: 's', x: 0, y: 0, w: 3, h: 2 }, { id: 'b', x: 6, y: 0, w: 6, h: 4 }] }
+    const base2 = { tileId: 's', kind: 'move' as const, start: { x: 0, y: 0, w: 3, h: 2 }, monitor, unit, snap: false, snapPx: 12, grab: { x: 1.5, y: 1.5 } }
+    // ke sel (9,6) -> slot kosong terbesar yang memuatnya, tanpa tempat asal panel
+    const filled = computeDrag({ ...base2, fill: true }, 750, 450)
+    expect(filled.mode).toBe('fit')
+    expect(filled.rect).toEqual({ x: 0, y: 4, w: 12, h: 4 })
+    // tanpa fill (Mode Bebas / Shift): ukuran dipertahankan
+    const kept = computeDrag({ ...base2, fill: false }, 750, 450)
+    expect(kept).toMatchObject({ mode: 'move', valid: true, rect: { x: 8, y: 5, w: 3, h: 2 } })
+  })
+
+  it('ukuran tetap: digeser ke posisi terdekat yang muat, tidak pernah bertumpuk', () => {
+    const monitor = { ...grid, tiles: [{ id: 's', x: 0, y: 4, w: 3, h: 2 }, { id: 'b', x: 6, y: 0, w: 6, h: 4 }] }
+    // pegang tepi kiri panel lalu geser hingga panel menabrak b; kursor masih di area kosong (5,2)
+    const r = computeDrag(
+      { tileId: 's', kind: 'move', start: { x: 0, y: 4, w: 3, h: 2 }, monitor, unit, snap: false, snapPx: 12, grab: { x: 0.5, y: 4.5 }, fill: false },
+      450,
+      -200
+    )
+    expect(r).toMatchObject({ mode: 'move', valid: true, rect: { x: 3, y: 2, w: 3, h: 2 } })
+  })
+})
+
+describe('largestFreeRect', () => {
+  it('memilih slot kosong terbesar yang memuat sel', () => {
+    expect(largestFreeRect(12, 8, [{ x: 0, y: 0, w: 6, h: 8 }], 9, 1)).toEqual({ x: 6, y: 0, w: 6, h: 8 })
+    expect(largestFreeRect(12, 8, [{ x: 0, y: 0, w: 6, h: 8 }], 2, 2)).toBeNull()
   })
 })

@@ -24,7 +24,11 @@ const api: OperatorApi = {
   thumbnails: () => ipcRenderer.invoke(IPC.thumbnails),
   setRemotePassword: (password) => ipcRenderer.invoke(IPC.setRemotePassword, password),
   setTelegramToken: (token) => ipcRenderer.invoke(IPC.setTelegramToken, token),
-  testAlert: () => ipcRenderer.invoke(IPC.testAlert)
+  testAlert: () => ipcRenderer.invoke(IPC.testAlert),
+  updateCheck: () => ipcRenderer.invoke(IPC.updateCheck),
+  updateDownload: () => ipcRenderer.invoke(IPC.updateDownload),
+  updateInstall: () => ipcRenderer.invoke(IPC.updateInstall),
+  updateOpenPage: () => ipcRenderer.invoke(IPC.updateOpenPage)
 }
 
 contextBridge.exposeInMainWorld('operatorApi', api)

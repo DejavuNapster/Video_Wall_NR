@@ -229,7 +229,21 @@ export const TileSchema = z.object({
   y: z.number().int().min(0),
   w: z.number().int().min(1),
   h: z.number().int().min(1),
-  source: SourceSchema
+  source: SourceSchema,
+  /**
+   * Acuan "Skala isi": ukuran panel (pecahan lebar/tinggi monitor, jadi tetap benar saat pindah Grid <-> Bebas)
+   * dan nilai isi (zoom web / huruf jam & ticker) di ukuran itu. Isi selalu dihitung dari acuan ini, sehingga
+   * mengecilkan lalu membesarkan panel kembali ke nilai semula. `applied` = nilai terakhir yang diset otomatis;
+   * bila berbeda dengan nilai sekarang, pengguna mengubahnya manual dan acuan dibuat ulang dari ukuran sekarang.
+   */
+  scaleBase: z
+    .object({
+      w: z.number().positive().max(1),
+      h: z.number().positive().max(1),
+      value: z.number().positive(),
+      applied: z.number().positive()
+    })
+    .optional()
 })
 
 /** Batas kolom/baris grid. Mode Bebas memakai grid 8x lebih halus, jadi batas ini 8 x 48. */
@@ -301,6 +315,8 @@ export const WallSettingsSchema = z.object({
   showBezel: z.boolean().default(true),
   /** Magnet tepi saat menggeser/mengubah ukuran panel di Mode Bebas. */
   snap: z.boolean().default(true),
+  /** Ukuran isi panel (zoom web, huruf jam/ticker) ikut diskalakan saat panel diubah ukurannya. */
+  autoScale: z.boolean().default(true),
   rotation: z
     .object({
       enabled: z.boolean().default(false),
@@ -316,9 +332,20 @@ export const WALL_SETTINGS_DEFAULT = {
   pinned: false,
   showBezel: true,
   snap: true,
+  autoScale: true,
   rotation: { enabled: false, intervalSec: 300 },
   schedule: []
 }
+
+/** Pembaruan aplikasi dari halaman Releases GitHub. Memasang versi baru SELALU menunggu tombol dari operator. */
+export const UpdateSettingsSchema = z.object({
+  /** Periksa versi baru saat aplikasi mulai lalu setiap 6 jam. */
+  autoCheck: z.boolean().default(true),
+  /** Unduh versi baru di latar belakang begitu ditemukan (dipasang tetap menunggu tombol "Pasang"). */
+  autoDownload: z.boolean().default(true)
+})
+
+export const UPDATE_SETTINGS_DEFAULT = { autoCheck: true, autoDownload: true }
 
 export const SettingsSchema = z.object({
   /** undefined = otomatis: pada >1 monitor, monitor utama dipakai operator dan tidak dipakai wall. */
@@ -333,6 +360,7 @@ export const SettingsSchema = z.object({
   /** Terima sertifikat HTTPS apa pun untuk SEMUA tile (selain opsi per tile `source.ignoreCertErrors`). */
   ignoreCertErrorsAll: z.boolean().default(false),
   wall: WallSettingsSchema.default(WALL_SETTINGS_DEFAULT),
+  updates: UpdateSettingsSchema.default(UPDATE_SETTINGS_DEFAULT),
   mediaMtx: z
     .object({
       enabled: z.boolean().default(true),
