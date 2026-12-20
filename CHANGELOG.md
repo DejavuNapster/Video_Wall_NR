@@ -6,6 +6,14 @@ Versi 0.2.3 dan 0.2.4 hanya dicatat di sini dan tidak tersedia untuk diunduh.
 
 ## [Unreleased]
 
+### Ditambahkan
+
+- **Mode Halus** di toolbar wall (Grid / Halus / Bebas): grid 2× lebih rapat (24×16), jadi panel tipis seperti
+  banner dan jam/tanggal bisa dibuat setengah tinggi dari batas Grid biasa (1/16 tinggi layar), sementara geser
+  panel tetap menempel ke sel dan mengisi slot kosong. Pindah antar mode tanpa mengubah ukuran di layar
+  (Grid → Halus ×2, Halus → Bebas ×4); kembali ke mode yang lebih kasar dibulatkan, dan ditolak bila panel akan
+  bertumpuk.
+
 ### Diubah
 
 - Build memakai **Node.js 24 LTS** (sama dengan Node di dalam Electron 44); GitHub Actions memakai versi action

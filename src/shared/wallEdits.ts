@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { addTile, removeTile } from './editor'
-import { MAX_GRID, SourceSchema } from './schema'
+import { LAYOUT_FACTOR, MAX_GRID, SourceSchema } from './schema'
 import { overlapsAny } from './snap'
 import { applyTemplate, TEMPLATE_IDS } from './templates'
 import { scaleTileContent } from './contentScale'
@@ -8,7 +8,9 @@ import { isNativeSource } from './native'
 import type { EditResult, MonitorLayout, Preset, Source, Tile } from './types'
 
 /** Faktor kehalusan Mode Bebas: grid monitor dikali 8. */
-export const FREE_FACTOR = 8
+export const FREE_FACTOR = LAYOUT_FACTOR.free
+
+export type LayoutMode = MonitorLayout['layoutMode']
 
 const tileId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/)
 const int = z.number().int()
@@ -29,7 +31,7 @@ export const WallEditSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('moveResize'), tileId, x: int.min(0), y: int.min(0), w: int.min(1), h: int.min(1), scaleContent: z.boolean().optional() }),
   /** Tukar tempat dan ukuran dua panel (seret panel ke atas panel lain). */
   z.object({ op: z.literal('swapTiles'), tileId, otherId: tileId, scaleContent: z.boolean().optional() }),
-  z.object({ op: z.literal('setLayoutMode'), mode: z.enum(['grid', 'free']) }),
+  z.object({ op: z.literal('setLayoutMode'), mode: z.enum(['grid', 'fine', 'free']) }),
   z.object({ op: z.literal('setBezel'), cols: int.min(1).max(8), rows: int.min(1).max(8) }),
   z.object({ op: z.literal('applyTemplate'), template: z.enum(TEMPLATE_IDS) })
 ])
@@ -75,21 +77,26 @@ function hasOverlap(tiles: readonly Tile[]): boolean {
   return tiles.some((a, i) => overlapsAny(a, tiles.slice(i + 1)))
 }
 
-function changeLayoutMode(preset: Preset, slot: number, mode: 'grid' | 'free'): EditResult {
+const MODE_NAME: Record<LayoutMode, string> = { grid: 'Grid', fine: 'Halus', free: 'Bebas' }
+
+function changeLayoutMode(preset: Preset, slot: number, mode: LayoutMode): EditResult {
   const m = monitorOf(preset, slot)
   if (!m) return { ok: false, error: 'Monitor tidak dikenal' }
   if (m.layoutMode === mode) return { ok: true, preset }
+  const from = LAYOUT_FACTOR[m.layoutMode]
+  const to = LAYOUT_FACTOR[mode]
 
-  if (mode === 'free') {
-    if (m.cols * FREE_FACTOR > MAX_GRID || m.rows * FREE_FACTOR > MAX_GRID) {
-      return { ok: false, error: `Grid terlalu besar untuk Mode Bebas (maks ${MAX_GRID / FREE_FACTOR} kolom/baris)` }
+  if (to > from) {
+    // Lebih rapat: kalikan (tanpa kehilangan posisi/ukuran).
+    const f = to / from
+    if (m.cols * f > MAX_GRID || m.rows * f > MAX_GRID) {
+      return { ok: false, error: `Grid terlalu besar untuk Mode ${MODE_NAME[mode]} (maks ${Math.floor(MAX_GRID / f)} kolom/baris)` }
     }
-    const f = FREE_FACTOR
     return {
       ok: true,
       preset: withMonitor(preset, slot, () => ({
         ...m,
-        layoutMode: 'free',
+        layoutMode: mode,
         cols: m.cols * f,
         rows: m.rows * f,
         tiles: m.tiles.map((t) => ({ ...t, x: t.x * f, y: t.y * f, w: t.w * f, h: t.h * f }))
@@ -97,19 +104,23 @@ function changeLayoutMode(preset: Preset, slot: number, mode: 'grid' | 'free'): 
     }
   }
 
-  // Bebas -> Grid: bulatkan TEPI (bukan lebar) supaya panel bersebelahan tetap bersebelahan.
-  const cols = Math.max(1, Math.round(m.cols / FREE_FACTOR))
-  const rows = Math.max(1, Math.round(m.rows / FREE_FACTOR))
-  const edge = (v: number, max: number): number => Math.min(max, Math.round(v / FREE_FACTOR))
+  // Lebih kasar: bulatkan TEPI (bukan lebar) supaya panel bersebelahan tetap bersebelahan.
+  const f = from / to
+  const cols = Math.max(1, Math.round(m.cols / f))
+  const rows = Math.max(1, Math.round(m.rows / f))
+  const edge = (v: number, max: number): number => Math.min(max, Math.round(v / f))
   const tiles = m.tiles.map((t) => {
     const x = Math.min(edge(t.x, cols), cols - 1)
     const y = Math.min(edge(t.y, rows), rows - 1)
     return { ...t, x, y, w: Math.max(1, edge(t.x + t.w, cols) - x), h: Math.max(1, edge(t.y + t.h, rows) - y) }
   })
   if (hasOverlap(tiles)) {
-    return { ok: false, error: 'Tidak bisa kembali ke Grid: ada panel yang akan bertumpuk. Rapikan panel dulu.' }
+    return {
+      ok: false,
+      error: `Tidak bisa pindah ke Mode ${MODE_NAME[mode]}: ada panel yang akan bertumpuk karena terlalu kecil. Rapikan panel dulu.`
+    }
   }
-  return { ok: true, preset: withMonitor(preset, slot, () => ({ ...m, layoutMode: 'grid', cols, rows, tiles })) }
+  return { ok: true, preset: withMonitor(preset, slot, () => ({ ...m, layoutMode: mode, cols, rows, tiles })) }
 }
 
 export function applyWallEdit(preset: Preset, slot: number, edit: PanelEdit): EditResult {

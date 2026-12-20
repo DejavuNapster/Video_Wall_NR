@@ -249,6 +249,9 @@ export const TileSchema = z.object({
 /** Batas kolom/baris grid. Mode Bebas memakai grid 8x lebih halus, jadi batas ini 8 x 48. */
 export const MAX_GRID = 384
 
+/** Kerapatan tiap mode tata letak relatif ke grid dasar 12x8: Halus 2x (24x16), Bebas 8x (96x64). */
+export const LAYOUT_FACTOR = { grid: 1, fine: 2, free: 8 } as const
+
 export const MonitorLayoutSchema = z.object({
   /** Urutan monitor wall: kiri->kanan lalu atas->bawah, mulai dari 0. */
   slot: z.number().int().min(0).max(31),
@@ -259,8 +262,11 @@ export const MonitorLayoutSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .default('#000000'),
-  /** 'free' = grid 8x lebih halus (Mode Bebas di wall); posisi tile tetap bilangan bulat. */
-  layoutMode: z.enum(['grid', 'free']).default('grid'),
+  /**
+   * Kerapatan grid relatif ke grid dasar (12x8): 'grid' = 1x, 'fine' = 2x (Mode Halus, mis. banner/jam yang
+   * tipis), 'free' = 8x (Mode Bebas). Posisi tile tetap bilangan bulat.
+   */
+  layoutMode: z.enum(['grid', 'fine', 'free']).default('grid'),
   /** Garis bantu yang membagi monitor menjadi cols x rows bagian (1x1 = tidak ada garis). */
   bezel: z
     .object({ cols: z.number().int().min(1).max(8), rows: z.number().int().min(1).max(8) })

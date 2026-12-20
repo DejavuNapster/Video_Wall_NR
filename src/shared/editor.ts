@@ -1,5 +1,5 @@
 import { nextTileId } from './layout'
-import { SCHEMA_VERSION, SourceSchema } from './schema'
+import { LAYOUT_FACTOR, SCHEMA_VERSION, SourceSchema } from './schema'
 import type { MonitorLayout, Preset, Source, Tile } from './types'
 
 /** Operasi murni (tanpa efek samping) untuk mengedit preset. Semua mengembalikan preset baru. */
@@ -64,7 +64,7 @@ export function splitRect(
 
 /**
  * Tambah panel kosong di tempat kosong pertama. Ukuran dicoba dari sepertiga monitor
- * (4x3 sel pada grid 12x8, setara di Mode Bebas) lalu diperkecil sampai muat.
+ * (4x3 sel pada grid 12x8, setara di Mode Halus/Bebas) lalu diperkecil sampai muat.
  * Monitor penuh + `nearId`: panel `nearId` dibelah dua dan panel baru mengisi separuhnya
  * (mis. "buka di panel baru" pada wall yang semua selnya terisi).
  */
@@ -72,7 +72,7 @@ export function addTile(preset: Preset, slot: number, nearId?: string): { preset
   const monitor = preset.monitors.find((m) => m.slot === slot)
   if (!monitor) return { preset, tileId: null }
   const id = nextTileId(preset)
-  const scale = monitor.layoutMode === 'free' ? 8 : 1
+  const scale = LAYOUT_FACTOR[monitor.layoutMode]
   const sizes: Array<[number, number]> = [
     [4, 3],
     [3, 2],

@@ -117,6 +117,62 @@ describe('applyWallEdit', () => {
     }
   })
 
+  it('Mode Halus: grid 24x16 sehingga banner bisa setengah baris, lalu kembali ke Grid/Bebas', () => {
+    const fine = applyWallEdit(base(), 0, { op: 'setLayoutMode', mode: 'fine' })
+    if (!fine.ok) throw new Error(fine.error)
+    expect(fine.preset.monitors.find((x) => x.slot === 0)).toMatchObject({ layoutMode: 'fine', cols: 24, rows: 16 })
+    expect(tileOf(fine.preset, 't2')).toMatchObject({ x: 12, y: 0, w: 12, h: 8 })
+
+    // banner setinggi 1 sel halus = 1/16 tinggi layar (Grid biasa paling kecil 1/8)
+    const strip = applyWallEdit(fine.preset, 0, { op: 'moveResize', tileId: 't1', x: 0, y: 0, w: 12, h: 1 })
+    if (!strip.ok) throw new Error(strip.error)
+    expect(tileOf(strip.preset, 't1')).toMatchObject({ h: 1 })
+
+    // Halus -> Bebas: dikali 4 (bukan 8), ukuran di layar sama persis
+    const free = applyWallEdit(strip.preset, 0, { op: 'setLayoutMode', mode: 'free' })
+    if (!free.ok) throw new Error(free.error)
+    expect(free.preset.monitors.find((x) => x.slot === 0)).toMatchObject({ layoutMode: 'free', cols: 96, rows: 64 })
+    expect(tileOf(free.preset, 't1')).toMatchObject({ x: 0, y: 0, w: 48, h: 4 })
+
+    // Bebas -> Halus kembali tanpa kehilangan
+    const back = applyWallEdit(free.preset, 0, { op: 'setLayoutMode', mode: 'fine' })
+    if (!back.ok) throw new Error(back.error)
+    expect(tileOf(back.preset, 't1')).toMatchObject({ x: 0, y: 0, w: 12, h: 1 })
+
+    // Halus -> Grid: banner setengah baris dibulatkan ke 1 baris
+    const grid = applyWallEdit(back.preset, 0, { op: 'setLayoutMode', mode: 'grid' })
+    if (!grid.ok) throw new Error(grid.error)
+    expect(grid.preset.monitors.find((x) => x.slot === 0)).toMatchObject({ layoutMode: 'grid', cols: 12, rows: 8 })
+    expect(tileOf(grid.preset, 't1')).toMatchObject({ x: 0, y: 0, w: 6, h: 1 })
+  })
+
+  it('Halus -> Grid ditolak bila tiga panel setengah baris akan bertumpuk', () => {
+    let p = applyWallEdit(base(), 0, { op: 'setLayoutMode', mode: 'fine' })
+    if (!p.ok) throw new Error(p.error)
+    p = applyWallEdit(p.preset, 0, { op: 'moveResize', tileId: 't1', x: 0, y: 0, w: 12, h: 1 })
+    if (!p.ok) throw new Error(p.error)
+    // tiga strip setinggi 1 sel halus (baris 0, 1, 2) tidak muat di 1,5 baris Grid
+    for (const y of [1, 2]) {
+      const added = applyWallEdit(p.preset, 0, { op: 'addTile' })
+      if (!added.ok) throw new Error(added.error)
+      p = applyWallEdit(added.preset, 0, { op: 'moveResize', tileId: added.tileId!, x: 0, y, w: 12, h: 1 })
+      if (!p.ok) throw new Error(p.error)
+    }
+    const grid = applyWallEdit(p.preset, 0, { op: 'setLayoutMode', mode: 'grid' })
+    expect(grid.ok).toBe(false)
+    if (!grid.ok) expect(grid.error).toContain('Mode Grid')
+  })
+
+  it('tambah panel di Mode Halus memakai ukuran setara (8x6 sel halus)', () => {
+    let p = applyWallEdit(base(), 0, { op: 'removeTile', tileId: 't2' })
+    if (!p.ok) throw new Error()
+    p = applyWallEdit(p.preset, 0, { op: 'setLayoutMode', mode: 'fine' })
+    if (!p.ok) throw new Error(p.error)
+    const added = applyWallEdit(p.preset, 0, { op: 'addTile' })
+    if (!added.ok) throw new Error(added.error)
+    expect(tileOf(added.preset, added.tileId!)).toMatchObject({ x: 12, y: 0, w: 8, h: 6 })
+  })
+
   it('Bebas -> Grid ditolak bila pembulatan membuat panel bertumpuk', () => {
     let p = applyWallEdit(base(), 0, { op: 'setLayoutMode', mode: 'free' })
     if (!p.ok) throw new Error()
@@ -134,7 +190,10 @@ describe('applyWallEdit', () => {
     const bPlaced = applyWallEdit(b.preset, 0, { op: 'moveResize', tileId: b.tileId!, x: 51, y: 0, w: 45, h: 32 })
     if (!bPlaced.ok) throw new Error(bPlaced.error)
     const grid = applyWallEdit(bPlaced.preset, 0, { op: 'setLayoutMode', mode: 'grid' })
-    expect(grid).toEqual({ ok: false, error: 'Tidak bisa kembali ke Grid: ada panel yang akan bertumpuk. Rapikan panel dulu.' })
+    expect(grid).toEqual({
+      ok: false,
+      error: 'Tidak bisa pindah ke Mode Grid: ada panel yang akan bertumpuk karena terlalu kecil. Rapikan panel dulu.'
+    })
   })
 
   it('garis bezel per monitor', () => {

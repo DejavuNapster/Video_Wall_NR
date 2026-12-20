@@ -83,14 +83,14 @@ export function Toolbar({ state }: { state: WallUiState }): React.JSX.Element {
       </button>
       <LayoutMenu state={state} className={btn} />
       {monitor && (
-        <div className="flex shrink-0 overflow-hidden rounded border border-slate-700" title="Grid: panel menempel ke sel. Bebas: langkah 8x lebih halus">
-          {(['grid', 'free'] as const).map((mode) => (
+        <div className="flex shrink-0 overflow-hidden rounded border border-slate-700" title="Grid: sel 12×8. Halus: sel 2× lebih kecil (24×16), cocok untuk banner/jam yang tipis. Bebas: langkah 8× lebih halus">
+          {(['grid', 'fine', 'free'] as const).map((mode) => (
             <button
               key={mode}
               onClick={() => edit({ op: 'setLayoutMode', mode })}
               className={`h-7 px-2.5 text-xs ${monitor.layoutMode === mode ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
             >
-              {mode === 'grid' ? 'Grid' : 'Bebas'}
+              {mode === 'grid' ? 'Grid' : mode === 'fine' ? 'Halus' : 'Bebas'}
             </button>
           ))}
         </div>

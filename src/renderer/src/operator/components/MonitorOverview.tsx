@@ -111,7 +111,7 @@ function MonitorMap({
         <span className="font-semibold text-slate-200">Monitor {monitor.slot + 1}</span>
         <span className="text-slate-500">{label}</span>
         <span className="text-slate-500">
-          · {monitor.tiles.length} panel · {monitor.layoutMode === 'free' ? 'Mode Bebas' : `Grid ${monitor.cols}×${monitor.rows}`}
+          · {monitor.tiles.length} panel · {monitor.layoutMode === 'free' ? 'Mode Bebas' : `${monitor.layoutMode === 'fine' ? 'Grid halus' : 'Grid'} ${monitor.cols}×${monitor.rows}`}
         </span>
         {issues > 0 && <span className="ml-auto text-red-300">{issues} bermasalah</span>}
       </div>

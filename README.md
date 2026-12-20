@@ -138,7 +138,7 @@ Panel yang gagal dimuat menampilkan pesan + **Coba lagi**; bila error sertifikat
 lewat IP), ada tombol **Abaikan sertifikat untuk panel ini**.
 
 **Toolbar**: + Panel · Layout (1 penuh, 2 kiri-kanan, 2 atas-bawah, 2×2, 3×3, 4×4, 1 besar + 5 kecil) ·
-Grid / Bebas (grid 8× lebih halus) · Magnet (hanya Mode Bebas) · Bezel N×M · tombol preset 1, 2, … (urut nama)
+Grid / Halus (grid 2× lebih rapat, 24×16 — banner & jam bisa setinggi 1/16 layar) / Bebas (grid 8× lebih halus) · Magnet (hanya Mode Bebas) · Bezel N×M · tombol preset 1, 2, … (urut nama)
 + nama preset aktif · 📌 pin (selalu di atas) · Mode Tampil · Layar penuh · ☰ (buka Operator, daftar shortcut,
 keluar). Kelola preset, rotasi, dan pengaturan aplikasi ada di jendela Operator.
 
