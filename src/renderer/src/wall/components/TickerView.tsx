@@ -1,11 +1,28 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { tickerFitFont, tickerRotated } from '@shared/orientation'
-import { TICKER_FONTS, TICKER_WEIGHTS, tickerBackground, tickerMessages, tickerPlan, tickerTextShadow, type TickerSource } from '@shared/ticker'
+import {
+  FrameMeter,
+  snapToDevicePx,
+  TICKER_FONTS,
+  TICKER_WEIGHTS,
+  TickerClock,
+  tickerBackground,
+  tickerTiming,
+  tickerMessages,
+  tickerOffset,
+  tickerPlan,
+  tickerTextShadow,
+  type TickerSource
+} from '@shared/ticker'
 
 /*
  * Tampilan ticker dipakai di wall dan di pratinjau Operator, jadi seluruh gaya ditulis inline (tanpa CSS wall).
- * Gerak memakai Web Animations API agar posisi bisa dihitung dalam piksel dan dijeda tanpa mulai ulang.
+ * Gerak digerakkan per frame layar (requestAnimationFrame) dengan langkah piksel yang tetap — lihat TickerClock —
+ * sehingga tetap halus pada kecepatan tinggi, dan bisa dijeda di posisinya tanpa mulai ulang.
  */
+
+/** Pengukur refresh rate bersama untuk semua ticker di jendela ini. */
+const frameMeter = new FrameMeter()
 
 type Size = { w: number; h: number }
 
@@ -129,13 +146,14 @@ function Separator({ text }: { text: string }): React.JSX.Element {
 function MovingTrack({ source, messages, lane }: { source: TickerSource; messages: string[]; lane: Size }): React.JSX.Element {
   const trackRef = useRef<HTMLDivElement>(null)
   const copyRef = useRef<HTMLDivElement>(null)
-  const animRef = useRef<Animation | null>(null)
+  const pausedRef = useRef(source.paused)
+  pausedRef.current = source.paused
   const [copies, setCopies] = useState(1)
   const vertical = source.motion === 'up'
   const looped = source.continuous && source.motion !== 'bounce'
   const shown = looped ? copies : 1
-  // Animasi dibuat ulang bila isi, gaya, atau ukuran berubah; jeda/jalankan tidak memulai ulang dari awal.
-  const { paused, ...rest } = source
+  // Gerak dibuat ulang bila isi, gaya, atau ukuran berubah; jeda/jalankan tidak memulai ulang dari awal.
+  const { paused: _paused, ...rest } = source
   const restKey = JSON.stringify(rest)
 
   useLayoutEffect(() => {
@@ -151,31 +169,44 @@ function MovingTrack({ source, messages, lane }: { source: TickerSource; message
       contentW: copy.offsetWidth,
       contentH: copy.offsetHeight
     })
-    if (!plan) return
+    if (!plan) {
+      track.style.transform = ''
+      return
+    }
     if (plan.copies !== shown) {
       setCopies(plan.copies)
       return
     }
-    const fn = plan.axis === 'x' ? 'translateX' : 'translateY'
-    const anim = track.animate(
-      plan.frames.map((f) => ({ offset: f.offset, transform: `${fn}(${f.value}px)`, ...(f.easing ? { easing: f.easing } : {}) })),
-      { duration: plan.durationMs, iterations: Infinity }
-    )
-    if (source.paused) anim.pause()
-    animRef.current = anim
-    return () => {
-      anim.cancel()
-      animRef.current = null
+    const dpr = window.devicePixelRatio || 1
+    let frameMs = frameMeter.frameMs
+    let timing = tickerTiming(plan, 1000 / frameMs, dpr)
+    const clock = new TickerClock(timing.frames)
+    const place = (progress: number): void => {
+      const raw = tickerOffset(plan, progress)
+      const v = timing.snap ? snapToDevicePx(raw, dpr) : raw
+      track.style.transform = plan.axis === 'x' ? `translate3d(${v}px, 0, 0)` : `translate3d(0, ${v}px, 0)`
     }
-    // restKey mewakili seluruh opsi selain `paused`.
+    place(clock.progress)
+    let last: number | null = null
+    let raf = 0
+    const step = (now: number): void => {
+      if (last !== null) frameMeter.add(now - last)
+      last = now
+      // Refresh rate terukur berubah (mis. monitor 120/144 Hz): sesuaikan tanpa melompatkan posisi.
+      if (Math.abs(frameMeter.frameMs - frameMs) / frameMs > 0.05) {
+        frameMs = frameMeter.frameMs
+        timing = tickerTiming(plan, 1000 / frameMs, dpr)
+        clock.retime(timing.frames)
+      }
+      const before = clock.progress
+      const progress = clock.tick(now, frameMs, pausedRef.current)
+      if (progress !== before) place(progress)
+      raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+    // restKey mewakili seluruh opsi selain `paused` (dibaca lewat pausedRef agar jeda tidak memulai ulang).
   }, [restKey, lane.w, lane.h, shown])
-
-  useEffect(() => {
-    const anim = animRef.current
-    if (!anim) return
-    if (paused) anim.pause()
-    else anim.play()
-  }, [paused])
 
   const copyNodes = Array.from({ length: shown }, (_, i) =>
     vertical ? (
@@ -204,8 +235,18 @@ function MovingTrack({ source, messages, lane }: { source: TickerSource; message
       ref={trackRef}
       style={
         vertical
-          ? { position: 'absolute', top: 0, left: 0, width: '100%', willChange: 'transform' }
-          : { position: 'absolute', top: 0, left: 0, height: '100%', display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', willChange: 'transform' }
+          ? { position: 'absolute', top: 0, left: 0, width: '100%', willChange: 'transform', backfaceVisibility: 'hidden' }
+          : {
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              height: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              whiteSpace: 'nowrap',
+              willChange: 'transform',
+              backfaceVisibility: 'hidden'
+            }
       }
     >
       {copyNodes}

@@ -35,7 +35,9 @@ export class WallUiView {
         contextIsolation: true,
         nodeIntegration: false,
         webSecurity: true,
-        spellcheck: false
+        spellcheck: false,
+        // Wall menyala 24/7: jangan perlambat frame (teks berjalan, jam) saat jendela tidak fokus/tertutup.
+        backgroundThrottling: false
       }
     })
     this.view.setBackgroundColor('#00000000')

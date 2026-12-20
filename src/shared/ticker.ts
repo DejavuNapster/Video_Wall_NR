@@ -145,6 +145,109 @@ export function tickerPlan(o: {
   return { copies: 1, axis, frames: [{ offset: 0, value: from }, { offset: 1, value: to }], durationMs: ms(lane + content) }
 }
 
+/** Kurva ease-in-out (kubik) untuk segmen bolak-balik yang bertanda `easing`. */
+function easeInOut(x: number): number {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
+}
+
+/** Posisi (px) rencana gerak pada `progress` 0..1 satu putaran. */
+export function tickerOffset(plan: TickerPlan, progress: number): number {
+  const p = Math.min(1, Math.max(0, progress))
+  const fr = plan.frames
+  for (let i = 0; i < fr.length - 1; i++) {
+    const a = fr[i]!
+    const b = fr[i + 1]!
+    if (p <= b.offset || i === fr.length - 2) {
+      const span = b.offset - a.offset
+      const t = span > 0 ? Math.min(1, Math.max(0, (p - a.offset) / span)) : 1
+      return a.value + (b.value - a.value) * (a.easing ? easeInOut(t) : t)
+    }
+  }
+  return fr[0]?.value ?? 0
+}
+
+/**
+ * Lama satu putaran dalam jumlah frame layar (`fps`), diatur supaya gerak lurus bergeser jumlah piksel layar yang
+ * SAMA di setiap frame: dibulatkan ke bilangan bulat piksel perangkat bila ≥ 2 px/frame. Tanpa ini posisi teks
+ * jatuh di pecahan piksel yang berganti-ganti tiap frame, sehingga pada kecepatan tinggi teks tampak bergetar.
+ * Kecepatan sebenarnya bisa sedikit berbeda dari `speedSec` (paling banyak setengah piksel per frame).
+ */
+export function tickerFrameCount(plan: TickerPlan, fps: number, dpr = 1): number {
+  return tickerTiming(plan, fps, dpr).frames
+}
+
+/**
+ * Seperti tickerFrameCount, ditambah `snap`: true bila langkah per frame dibuat bulat sehingga posisi boleh
+ * dibulatkan ke piksel perangkat. Gerak pelan (< 2 px/frame) dan bolak-balik TIDAK dibulatkan: membulatkan
+ * langkah 1,5 px justru menghasilkan langkah 1-2-1-2 yang tersendat; posisi sub-piksel lebih halus di sana.
+ */
+export function tickerTiming(plan: TickerPlan, fps: number, dpr = 1): { frames: number; snap: boolean } {
+  const frames = Math.max(1, Math.round((plan.durationMs / 1000) * fps))
+  if (plan.frames.some((f) => f.easing)) return { frames, snap: false }
+  const first = plan.frames[0]?.value ?? 0
+  const last = plan.frames[plan.frames.length - 1]?.value ?? 0
+  const distance = Math.abs(last - first) * dpr
+  const perFrame = distance / frames
+  if (perFrame < 2) return { frames, snap: false }
+  return { frames: Math.max(1, Math.round(distance / Math.round(perFrame))), snap: true }
+}
+
+/**
+ * Penghitung frame gerak ticker. Waktu dihitung dalam FRAME, bukan milidetik: setiap frame layar memajukan satu
+ * langkah tetap (frame yang terlewat dikejar dengan beberapa langkah), sehingga jarak per frame selalu sama.
+ */
+export class TickerClock {
+  private frame = 0
+  private lastNow: number | null = null
+
+  constructor(private total: number) {}
+
+  /** Majukan sesuai waktu sejak panggilan sebelumnya; mengembalikan progress 0..1. */
+  tick(now: number, frameMs: number, paused: boolean): number {
+    if (this.lastNow !== null && !paused) {
+      const dt = now - this.lastNow
+      this.frame += Math.min(6, Math.max(1, Math.round(dt / frameMs)))
+    }
+    this.lastNow = now
+    return this.progress
+  }
+
+  /** Ganti jumlah frame per putaran (mis. refresh rate baru terukur) tanpa melompatkan posisi. */
+  retime(total: number): void {
+    if (total === this.total) return
+    this.frame = Math.round((this.frame % this.total) * (total / this.total))
+    this.total = total
+  }
+
+  get progress(): number {
+    return (this.frame % this.total) / this.total
+  }
+}
+
+/**
+ * Perkiraan lama satu frame layar dari jeda requestAnimationFrame (median, tahan terhadap frame yang terlewat).
+ * Satu pengukur dipakai bersama semua ticker di jendela yang sama.
+ */
+export class FrameMeter {
+  private samples: number[] = []
+  frameMs = 1000 / 60
+
+  add(dt: number): void {
+    if (!(dt > 2 && dt < 100)) return
+    this.samples.push(dt)
+    if (this.samples.length > 60) this.samples.shift()
+    if (this.samples.length >= 5) {
+      const sorted = [...this.samples].sort((a, b) => a - b)
+      this.frameMs = sorted[Math.floor(sorted.length / 2)]!
+    }
+  }
+}
+
+/** Bulatkan posisi ke piksel perangkat agar teks tidak di-resample di pecahan piksel. */
+export function snapToDevicePx(value: number, dpr = 1): number {
+  return Math.round(value * dpr) / dpr
+}
+
 type TickerStyle = Pick<
   TickerSource,
   | 'fontFamily'

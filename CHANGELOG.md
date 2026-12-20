@@ -4,6 +4,16 @@ Semua perubahan penting pada Video Wall NR dicatat di berkas ini, versi terbaru 
 setiap versi juga ditampilkan di halaman [Releases](https://github.com/DejavuNapster/Video_Wall_NR/releases).
 Versi 0.2.3 dan 0.2.4 hanya dicatat di sini dan tidak tersedia untuk diunduh.
 
+## [Unreleased]
+
+### Diperbaiki
+
+- **Teks berjalan tetap halus pada kecepatan Cepat.** Gerak kini dikunci ke refresh layar (60/75/120/144 Hz
+  terdeteksi otomatis): setiap frame teks bergeser jumlah piksel layar yang sama, sehingga tidak lagi tampak
+  bergetar atau tersendat karena posisi jatuh di pecahan piksel. Gerak pelan tetap memakai posisi sub-piksel.
+  Kecepatan sebenarnya bisa sedikit berbeda dari pengaturan (paling banyak setengah piksel per frame).
+- Jendela wall tidak lagi memperlambat animasi (teks berjalan, jam) saat sedang tidak fokus.
+
 ## [0.2.15] - 2026-12-20
 
 ### Ditambahkan

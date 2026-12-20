@@ -206,7 +206,8 @@ Dibuka otomatis saat aplikasi mulai (kecuali `--hide-operator`), lewat menu ☰ 
     `INFO` atau `BREAKING` dengan warnanya sendiri.
   - **Gerak**: ke kiri, ke kanan, naik, bolak-balik, atau diam (pesan bergantian dengan transisi memudar);
     kecepatan Lambat/Sedang/Cepat atau detik melintasi panel; **bersambung tanpa jeda**; tepi memudar; tombol
-    **Jeda/Jalankan** (berhenti di posisinya, bukan mulai ulang).
+    **Jeda/Jalankan** (berhenti di posisinya, bukan mulai ulang). Gerak dikunci ke refresh layar dengan langkah
+    piksel yang sama setiap frame, sehingga tetap halus pada kecepatan Cepat.
   - **Orientasi** Otomatis/Horizontal/Vertikal: pada panel tegak (mis. strip di sisi layar) teks diputar 90° dan
     berjalan sepanjang tinggi panel. Otomatis mengikuti bentuk panel; ukuran huruf dibatasi sisi pendek strip.
   - **Gaya teks**: jenis huruf, Normal/Tebal/Sangat tebal, miring, huruf kapital, jarak huruf, warna teks,
