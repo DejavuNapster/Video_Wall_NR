@@ -55,7 +55,7 @@ dicadangkan untuk operator (`excludePrimaryFromWall`, bisa dimatikan di pengatur
 
 ## Mulai cepat (pengembangan)
 
-Prasyarat: Node.js >= 22.12.
+Prasyarat: Node.js >= 22.12; disarankan **Node.js 24 LTS**, sama dengan Node di dalam Electron 44 dan di build GitHub Actions.
 
 ```bash
 npm ci
@@ -318,6 +318,13 @@ Rilis juga memuat `latest.yml`, `latest-linux.yml`, `latest-mac.yml`, dan `*.blo
 fitur **Pembaruan aplikasi** di Operator. Jangan dihapus dari halaman rilis, dan jangan menerbitkan rilis manual
 tanpa file ini, karena aplikasi yang sudah terpasang tidak akan bisa memperbarui dirinya. Alamat repositori
 pembaruan ada di `publish` (`electron-builder.yml`) dan `UPDATE_REPO` (`src/shared/update.ts`); keduanya harus sama.
+
+**Tanpa dependensi deprecated** — beberapa alat build electron-builder masih menarik paket yang sudah deprecated,
+jadi `overrides` di `package.json` menggantinya dengan versi/pengganti yang API-nya kompatibel:
+`@electron/asar` 4 (tanpa `glob@7`/`inflight`), `global-agent` 4 (tanpa `boolean`), `lodash.isequal` → alias
+`fast-deep-equal` (dipakai electron-updater), dan `rimraf@2` milik `temp` → `scripts/compat/rimraf` (berbasis
+`fs.rm`). Periksa dengan `npm ci`: tidak boleh ada baris `npm warn deprecated`. Hapus override yang sudah tidak
+diperlukan bila electron-builder/electron-updater versi baru sudah tidak memakai paket tersebut.
 
 Ikon Windows memakai `build/icon.ico` yang sudah jadi; Linux/macOS memakai `build/icon.png` (512×512).
 Installer belum ditandatangani: Windows SmartScreen memperingatkan saat pertama dijalankan, dan macOS hanya diberi

@@ -36,7 +36,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
-    "@types/node": "^22.20.5",
+    "@types/node": "^24.19.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.1.2",
@@ -46,11 +46,20 @@
     "hls.js": "^1.7.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "rimraf": "file:scripts/compat/rimraf",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.9.3",
     "vite": "^8.3.4",
     "vitest": "^5.0.4",
     "zustand": "^5.0.15"
+  },
+  "overrides": {
+    "@electron/asar": "^4.3.4",
+    "global-agent": "^4.1.11",
+    "lodash.isequal": "npm:fast-deep-equal@^3.1.3",
+    "temp": {
+      "rimraf": "$rimraf"
+    }
   },
   "homepage": "https://github.com/DejavuNapster/Video_Wall_NR",
   "desktopName": "video-wall-browser.desktop"

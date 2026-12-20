@@ -1,0 +1,8 @@
+{
+  "name": "rimraf",
+  "version": "2.7.1-compat.0",
+  "description": "Pengganti rimraf@2 (deprecated) untuk paket `temp` milik electron-winstaller, berbasis fs.rm bawaan Node. Dipasang lewat `overrides` di package.json.",
+  "main": "index.js",
+  "license": "UNLICENSED",
+  "private": true
+}

@@ -4,6 +4,17 @@ Semua perubahan penting pada Video Wall NR dicatat di berkas ini, versi terbaru 
 setiap versi juga ditampilkan di halaman [Releases](https://github.com/DejavuNapster/Video_Wall_NR/releases).
 Versi 0.2.3 dan 0.2.4 hanya dicatat di sini dan tidak tersedia untuk diunduh.
 
+## [Unreleased]
+
+### Diubah
+
+- Build memakai **Node.js 24 LTS** (sama dengan Node di dalam Electron 44); GitHub Actions memakai versi action
+  yang berjalan di Node 24 (`checkout@v7`, `setup-node@v7`, `upload-artifact@v7`, `download-artifact@v8`,
+  `action-gh-release@v3`), sehingga peringatan Node.js 20 deprecated hilang.
+- Tidak ada lagi dependensi deprecated (`glob@7`, `inflight`, `rimraf@2`, `boolean`, `lodash.isequal`): diganti
+  lewat `overrides` dengan pengganti yang kompatibel. Electron 44.13, Vite 8.4, dan dependensi lain diperbarui
+  dalam rentang versinya; `@types/node` mengikuti Node 24.
+
 ## [0.2.13] - 2026-12-20
 
 ### Ditambahkan
