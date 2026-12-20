@@ -63,4 +63,5 @@ tombol ke halaman unduhan. Dari v0.2.12 atau sebelumnya, pasang installer versi 
 - Peringatan otomatis ke webhook/Telegram bila panel bermasalah (Operator › Pengaturan).
 - Kendali wall lewat perintah bot Telegram dari mana saja: /status, /foto, /preset, /banner, /darurat, /muatulang, dan lainnya, dengan tombol interaktif dan daftar chat/pengguna yang diizinkan.
 - Geser panel ke slot kosong dan ukurannya menyesuaikan otomatis; lepas di atas panel lain untuk bertukar tempat. Zoom halaman web dan huruf jam/teks berjalan ikut diskalakan saat ukuran panel berubah.
+- Pilih **Halus** di toolbar wall (Grid / Halus / Bebas) untuk membuat banner atau jam lebih tipis, hingga 1/16 tinggi layar.
 - Kendali jarak jauh lewat browser (HTTPS) di jaringan lokal (Operator › Pengaturan): preset, banner, navigasi, layar penuh, zoom, ganti URL, dan hapus panel dari ponsel, serta kendali layar dan keyboard panel web seperti remote desktop.
