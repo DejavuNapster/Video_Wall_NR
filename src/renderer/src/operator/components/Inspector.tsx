@@ -4,7 +4,9 @@ import { isNativeSource } from '@shared/native'
 import { TICKER_FONTS, TICKER_SPEEDS, TICKER_STYLES, tickerBackground, type TickerSource } from '@shared/ticker'
 import type { MonitorLayout, Source, Tile } from '@shared/types'
 import { CSS_SNIPPETS } from '@shared/webPanel'
-import { TickerView } from '../../wall/components/TickerView'
+import { clockLayout, resolveOrientation, tickerRotated, type ContentOrientation } from '@shared/orientation'
+import { ClockTile, type ClockSource } from '../../wall/components/NativeTiles'
+import { OrientedTicker } from '../../wall/components/TickerView'
 import { useOperator } from '../store'
 import { SOURCE_LABEL } from './MonitorOverview'
 import { StatusDot, stateLabel } from './StatusDot'
@@ -211,6 +213,7 @@ export function Inspector(): React.JSX.Element {
 
         {src.type === 'clock' && (
           <>
+            <ClockPreview src={src} tile={tile} monitor={monitor} />
             <Check checked={src.hour24} onChange={(hour24) => setSource({ ...src, hour24 })}>
               Format 24 jam
             </Check>
@@ -220,6 +223,17 @@ export function Inspector(): React.JSX.Element {
             <Field label="Ukuran teks (px)">
               <CommitNumber value={src.fontSize} min={16} max={288} className={inputCls} onCommit={(fontSize) => setSource({ ...src, fontSize })} />
             </Field>
+            <OrientationField
+              value={src.orientation}
+              tile={tile}
+              monitor={monitor}
+              describe={(w, h) =>
+                ({ row: 'jam dan tanggal sebaris', stack: 'tanggal di bawah jam', column: 'jam, menit, detik bersusun ke bawah' })[
+                  clockLayout(src.orientation, src.showDate, w, h)
+                ]
+              }
+              onChange={(orientation) => setSource({ ...src, orientation })}
+            />
           </>
         )}
 
@@ -362,6 +376,106 @@ function Segmented<T extends string>({
   )
 }
 
+/** Perkiraan ukuran panel dalam piksel (bagian grid monitor × resolusi layar monitor itu). */
+function usePanelPixels(tile: Tile, monitor: MonitorLayout): { panelW: number; panelH: number } {
+  const app = useOperator((s) => s.app)
+  const display = app?.displays.find((d) => d.slot === monitor.slot)
+  const screenW = display?.bounds.width ?? 1920
+  const screenH = display?.bounds.height ?? 1080
+  return {
+    panelW: Math.max(40, Math.round((tile.w / monitor.cols) * screenW)),
+    panelH: Math.max(20, Math.round((tile.h / monitor.rows) * screenH))
+  }
+}
+
+/** Lebar kolom Inspector yang benar-benar tersedia (berkurang saat scrollbar muncul). */
+function useBoxWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+  const ref = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(300)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const update = (): void => setW(el.clientWidth)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, w]
+}
+
+/** Pratinjau isi seukuran panel sebenarnya lalu diperkecil agar muat di kolom Inspector. */
+function PanelPreview({
+  panelW,
+  panelH,
+  boxW,
+  children
+}: {
+  panelW: number
+  panelH: number
+  boxW: number
+  children: React.ReactNode
+}): React.JSX.Element {
+  // Panel tegak diberi ruang lebih tinggi supaya pratinjaunya tidak terlalu kecil.
+  const maxH = panelH > panelW ? 240 : 140
+  const scale = Math.min(Math.max(1, boxW - 2) / panelW, maxH / panelH)
+  return (
+    <div
+      className="relative mx-auto overflow-hidden rounded border border-slate-700"
+      style={{ width: Math.round(panelW * scale), height: Math.round(panelH * scale) }}
+      title="Pratinjau langsung"
+    >
+      <div style={{ position: 'relative', width: panelW, height: panelH, transform: `scale(${scale})`, transformOrigin: '0 0' }}>{children}</div>
+    </div>
+  )
+}
+
+function ClockPreview({ src, tile, monitor }: { src: ClockSource; tile: Tile; monitor: MonitorLayout }): React.JSX.Element {
+  const [ref, boxW] = useBoxWidth()
+  const { panelW, panelH } = usePanelPixels(tile, monitor)
+  return (
+    <div ref={ref}>
+      <PanelPreview panelW={panelW} panelH={panelH} boxW={boxW}>
+        <ClockTile source={src} rect={{ x: 0, y: 0, width: panelW, height: panelH }} />
+      </PanelPreview>
+    </div>
+  )
+}
+
+const ORIENTATIONS: Array<{ value: ContentOrientation; text: string; title: string }> = [
+  { value: 'auto', text: 'Otomatis', title: 'Ikut bentuk panel: panel lebih tinggi daripada lebar = vertikal' },
+  { value: 'horizontal', text: '▭ Horizontal', title: 'Selalu mendatar' },
+  { value: 'vertical', text: '▯ Vertikal', title: 'Selalu tegak (untuk panel di sisi layar)' }
+]
+
+/** Pilihan orientasi + keterangan hasilnya pada panel ini. */
+function OrientationField({
+  value,
+  tile,
+  monitor,
+  describe,
+  onChange
+}: {
+  value: ContentOrientation
+  tile: Tile
+  monitor: MonitorLayout
+  describe: (panelW: number, panelH: number) => string
+  onChange: (value: ContentOrientation) => void
+}): React.JSX.Element {
+  const { panelW, panelH } = usePanelPixels(tile, monitor)
+  const axis = resolveOrientation(value, panelW, panelH)
+  return (
+    <Field
+      label="Orientasi"
+      hint={`Panel ini ±${panelW}×${panelH} px → ${axis === 'vertical' ? 'vertikal' : 'horizontal'}: ${describe(panelW, panelH)}.${
+        value === 'auto' ? ' Berubah sendiri saat ukuran panel diubah.' : ''
+      }`}
+    >
+      <Segmented value={value} options={ORIENTATIONS} onChange={onChange} />
+    </Field>
+  )
+}
+
 function SubHeading({ children }: { children: React.ReactNode }): React.JSX.Element {
   return <h3 className="-mb-1 border-t border-slate-800 pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{children}</h3>
 }
@@ -396,43 +510,20 @@ function TickerSettings({
   monitor: MonitorLayout
   onChange: (source: Source) => void
 }): React.JSX.Element {
-  const app = useOperator((s) => s.app)
   const set = (patch: Partial<TickerSource>): void => onChange({ ...src, ...patch })
-  // Lebar kolom Inspector yang benar-benar tersedia (berkurang saat scrollbar muncul).
-  const boxRef = useRef<HTMLDivElement>(null)
-  const [boxW, setBoxW] = useState(300)
-  useLayoutEffect(() => {
-    const el = boxRef.current
-    if (!el) return
-    const update = (): void => setBoxW(el.clientWidth)
-    update()
-    const ro = new ResizeObserver(update)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-
+  const [boxRef, boxW] = useBoxWidth()
   // Pratinjau digambar seukuran panel sebenarnya (perkiraan dari bagian grid monitor) lalu diperkecil.
-  const display = app?.displays.find((d) => d.slot === monitor.slot)
-  const screenW = display?.bounds.width ?? 1920
-  const screenH = display?.bounds.height ?? 1080
-  const panelW = Math.max(40, Math.round((tile.w / monitor.cols) * screenW))
-  const panelH = Math.max(20, Math.round((tile.h / monitor.rows) * screenH))
-  const scale = Math.min(Math.max(1, boxW - 2) / panelW, 140 / panelH)
+  const { panelW, panelH } = usePanelPixels(tile, monitor)
+  const rotated = tickerRotated(src, panelW, panelH)
   const moving = src.motion !== 'static'
   const separators = SEPARATORS.includes(src.separator) ? SEPARATORS : [src.separator, ...SEPARATORS]
 
   return (
     <>
       <div ref={boxRef} className="flex flex-col gap-2">
-        <div
-          className="mx-auto overflow-hidden rounded border border-slate-700"
-          style={{ width: Math.round(panelW * scale), height: Math.round(panelH * scale) }}
-          title="Pratinjau langsung"
-        >
-          <div style={{ width: panelW, height: panelH, transform: `scale(${scale})`, transformOrigin: '0 0' }}>
-            <TickerView source={src} />
-          </div>
-        </div>
+        <PanelPreview panelW={panelW} panelH={panelH} boxW={boxW}>
+          <OrientedTicker source={src} width={panelW} height={panelH} />
+        </PanelPreview>
         <div className="flex items-center gap-2">
           <button type="button" className={`${src.paused ? btn.primary : btn.secondary} flex-1`} onClick={() => set({ paused: !src.paused })}>
             {src.paused ? '▶ Jalankan' : '⏸ Jeda'}
@@ -478,7 +569,25 @@ function TickerSettings({
       </div>
 
       <SubHeading>Gerak</SubHeading>
+      <OrientationField
+        value={src.orientation}
+        tile={tile}
+        monitor={monitor}
+        describe={(w, h) =>
+          tickerRotated(src, w, h)
+            ? 'teks diputar 90° dan dibaca dari atas ke bawah'
+            : src.motion === 'up' && resolveOrientation(src.orientation, w, h) === 'vertical'
+              ? 'pesan bersusun bergulir naik'
+              : 'teks mendatar'
+        }
+        onChange={(orientation) => set({ orientation })}
+      />
       <Segmented value={src.motion} options={MOTIONS} onChange={(motion) => set({ motion })} />
+      {rotated && (
+        <p className="-mt-1 text-[11px] text-slate-500">
+          Panel vertikal: arah mengikuti teks yang diputar — ← Kiri = naik, Kanan → = turun, Bolak-balik = naik-turun.
+        </p>
+      )}
       {moving ? (
         <Field label="Kecepatan (detik melintasi panel)" hint="Makin kecil makin cepat.">
           <div className="flex gap-1.5">

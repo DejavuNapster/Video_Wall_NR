@@ -122,7 +122,7 @@ export function defaultSource(type: Source['type']): Source {
     case 'mjpeg':
       return { type: 'mjpeg', url: 'http://192.168.1.20/mjpeg' }
     case 'clock':
-      return { type: 'clock', hour24: true, showDate: true, fontSize: 96 }
+      return { type: 'clock', hour24: true, showDate: true, fontSize: 96, orientation: 'auto' }
     case 'ticker':
       // Opsi lain memakai nilai bawaan skema; panel baru langsung bersambung dengan tepi memudar.
       return SourceSchema.parse({ type: 'ticker', text: 'Teks berjalan akan tampil di panel ini', speedSec: 12, continuous: true, fadeEdges: true })

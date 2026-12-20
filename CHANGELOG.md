@@ -4,6 +4,16 @@ Semua perubahan penting pada Video Wall NR dicatat di berkas ini, versi terbaru 
 setiap versi juga ditampilkan di halaman [Releases](https://github.com/DejavuNapster/Video_Wall_NR/releases).
 Versi 0.2.3 dan 0.2.4 hanya dicatat di sini dan tidak tersedia untuk diunduh.
 
+## [Unreleased]
+
+### Ditambahkan
+
+- **Orientasi teks berjalan dan jam** (Inspector › Orientasi: Otomatis / Horizontal / Vertikal). Pada panel tegak,
+  teks berjalan diputar 90° dan bergerak sepanjang tinggi panel; jam menyusun jam, menit, dan detik ke bawah
+  dengan tanggal per baris. Otomatis mengikuti bentuk panel dan ikut berubah saat panel diubah ukurannya; strip
+  jam yang lebar menaruh tanggal di samping jam. Pratinjau langsung kini juga ada untuk panel jam.
+- Ukuran huruf teks berjalan dibatasi dan diskalakan menurut sisi pendek strip (lebar pada panel vertikal).
+
 ## [0.2.14] - 2026-12-20
 
 ### Ditambahkan

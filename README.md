@@ -158,12 +158,18 @@ Dibuka otomatis saat aplikasi mulai (kecuali `--hide-operator`), lewat menu ☰ 
   - **CSS khusus**: disuntikkan ke setiap halaman panel untuk menyembunyikan header, menu, scrollbar, atau
     pop-up cookie. Diterapkan tanpa memuat ulang halaman; tersedia potongan CSS siap pakai.
 
+  Khusus panel jam (dengan **pratinjau langsung**): format 24 jam, tanggal, ukuran teks, dan **orientasi**
+  Otomatis/Horizontal/Vertikal — strip lebar menaruh tanggal di samping jam, panel tegak menyusun jam, menit,
+  dan detik ke bawah.
+
   Khusus panel teks berjalan (dengan **pratinjau langsung** di Inspector):
   - **Isi**: beberapa pesan (satu per baris) dengan pemisah pilihan (•, ★, ◆, …) dan **label kiri** seperti
     `INFO` atau `BREAKING` dengan warnanya sendiri.
   - **Gerak**: ke kiri, ke kanan, naik, bolak-balik, atau diam (pesan bergantian dengan transisi memudar);
     kecepatan Lambat/Sedang/Cepat atau detik melintasi panel; **bersambung tanpa jeda**; tepi memudar; tombol
     **Jeda/Jalankan** (berhenti di posisinya, bukan mulai ulang).
+  - **Orientasi** Otomatis/Horizontal/Vertikal: pada panel tegak (mis. strip di sisi layar) teks diputar 90° dan
+    berjalan sepanjang tinggi panel. Otomatis mengikuti bentuk panel; ukuran huruf dibatasi sisi pendek strip.
   - **Gaya teks**: jenis huruf, Normal/Tebal/Sangat tebal, miring, huruf kapital, jarak huruf, warna teks,
     latar polos atau gradasi, serta gaya siap pakai (Berita, Neon, Emas 3D, Papan LED, Peringatan, Garis tepi,
     Polos).

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
-import { formatDate, formatTime } from '@shared/clock'
+import { dateLines, formatDate, formatTime, timeParts } from '@shared/clock'
+import { clockLayout } from '@shared/orientation'
 import type { TickerSource } from '@shared/ticker'
 import type { Rect, Source } from '@shared/types'
-import { TickerView } from './TickerView'
+import { OrientedTicker } from './TickerView'
 
 export type ClockSource = Extract<Source, { type: 'clock' }>
 
@@ -42,7 +43,8 @@ function FitBox({ rect, children, className }: { rect: Rect; children: React.Rea
 /**
  * Tile JAM — jam & tanggal live, diperbarui tiap detik lewat state React.
  * DOM murni di jendela wall: tanpa WebContentsView, tanpa proses main.
- * Isi diperkecil otomatis bila panel lebih kecil dari ukuran huruf yang diatur.
+ * Tata letak mengikuti orientasi panel (lihat clockLayout): sebaris pada strip lebar, tanggal di bawah pada
+ * panel biasa, angka bersusun pada panel tegak. Isi diperkecil otomatis bila panel lebih kecil dari ukuran huruf.
  */
 export function ClockTile({ source, rect }: { source: ClockSource; rect: Rect }): React.JSX.Element {
   const [now, setNow] = useState(() => new Date())
@@ -50,35 +52,68 @@ export function ClockTile({ source, rect }: { source: ClockSource; rect: Rect })
     const id = window.setInterval(() => setNow(new Date()), 1000)
     return () => window.clearInterval(id)
   }, [])
+  const layout = clockLayout(source.orientation, source.showDate, rect.width, rect.height)
+  const time = 'font-mono leading-none tabular-nums text-slate-100'
   return (
     <FitBox rect={rect} className="bg-slate-950">
-      <div className="flex flex-col items-center gap-2 whitespace-nowrap">
-        <div className="font-mono leading-none tabular-nums text-slate-100" style={{ fontSize: source.fontSize }}>
-          {formatTime(now, source.hour24)}
-        </div>
-        {source.showDate && (
-          <div className="text-slate-400" style={{ fontSize: Math.max(14, Math.round(source.fontSize / 5)) }}>
-            {formatDate(now)}
+      {layout === 'column' ? (
+        <ClockColumn source={source} now={now} timeCls={time} />
+      ) : (
+        <div className={`flex items-center whitespace-nowrap ${layout === 'row' ? 'flex-row' : 'flex-col'}`} style={{ gap: layout === 'row' ? source.fontSize * 0.35 : 8 }}>
+          <div className={time} style={{ fontSize: source.fontSize }}>
+            {formatTime(now, source.hour24)}
           </div>
-        )}
-      </div>
+          {source.showDate &&
+            (layout === 'row' ? (
+              <div className="border-l border-slate-700 text-slate-400" style={{ fontSize: Math.max(14, Math.round(source.fontSize * 0.4)), paddingLeft: source.fontSize * 0.35 }}>
+                {formatDate(now)}
+              </div>
+            ) : (
+              <div className="text-slate-400" style={{ fontSize: Math.max(14, Math.round(source.fontSize / 5)) }}>
+                {formatDate(now)}
+              </div>
+            ))}
+        </div>
+      )}
     </FitBox>
   )
 }
 
-/** Tinggi baris teks ticker relatif ke ukuran huruf (lihat lineHeight di TickerView). */
-const TICKER_LINE = 1.3
+/** Jam bersusun untuk panel tegak: jam, menit, detik per baris, lalu tanggal per baris. */
+function ClockColumn({ source, now, timeCls }: { source: ClockSource; now: Date; timeCls: string }): React.JSX.Element {
+  const { parts, suffix } = timeParts(now, source.hour24)
+  const small = Math.max(14, Math.round(source.fontSize / 4))
+  return (
+    <div className="flex flex-col items-center whitespace-nowrap" style={{ gap: source.fontSize * 0.12 }}>
+      {parts.map((p, i) => (
+        <div key={i} className={`${timeCls} ${i === 2 ? 'text-slate-300' : ''}`} style={{ fontSize: i === 2 ? Math.round(source.fontSize * 0.7) : source.fontSize }}>
+          {p}
+        </div>
+      ))}
+      {suffix && (
+        <div className="font-mono text-slate-300" style={{ fontSize: small }}>
+          {suffix}
+        </div>
+      )}
+      {source.showDate && (
+        <div className="mt-1 flex flex-col items-center border-t border-slate-700 pt-2 text-slate-400" style={{ fontSize: small, lineHeight: 1.25 }}>
+          {dateLines(now).map((l, i) => (
+            <div key={i}>{l}</div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 
 /**
  * Tile TICKER — teks berjalan dengan gaya, efek, dan kendali gerak (lihat TickerView, logika di @shared/ticker).
- * Ukuran huruf dibatasi tinggi panel supaya teks tidak terpotong saat panel diperkecil.
+ * Orientasi dan batas ukuran huruf mengikuti ukuran panel (OrientedTicker).
  */
 export function TickerTile({ source, rect }: { source: TickerSource; rect: Rect }): React.JSX.Element {
-  const maxFont = Math.max(8, Math.floor((rect.height * 0.9) / TICKER_LINE))
-  const fitted = source.fontSize > maxFont ? { ...source, fontSize: maxFont } : source
   return (
     <div style={box(rect)}>
-      <TickerView source={fitted} />
+      <OrientedTicker source={source} width={rect.width} height={rect.height} />
     </div>
   )
 }

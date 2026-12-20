@@ -8,6 +8,9 @@ const idString = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/, 'ID hanya boleh huruf
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 /** Gerak teks berjalan (lihat SourceSchema › ticker). */
 export const TICKER_MOTIONS = ['left', 'right', 'up', 'bounce', 'static'] as const
+/** Orientasi isi jam/ticker: auto = ikut bentuk panel (lebih tinggi daripada lebar = vertikal). */
+export const CONTENT_ORIENTATIONS = ['auto', 'horizontal', 'vertical'] as const
+const orientation = z.enum(CONTENT_ORIENTATIONS).default('auto')
 /**
  * true = terima sertifikat HTTPS apa pun untuk tile ini (nama host tidak cocok, mis. diakses lewat IP,
  * self-signed, kedaluwarsa). Setara "Proceed anyway" di Chrome; hanya untuk server internal tepercaya.
@@ -56,7 +59,9 @@ export const SourceSchema = z.discriminatedUnion('type', [
     type: z.literal('clock'),
     hour24: z.boolean().default(true),
     showDate: z.boolean().default(true),
-    fontSize: z.number().int().min(16).max(288).default(96)
+    fontSize: z.number().int().min(16).max(288).default(96),
+    /** horizontal = jam & tanggal mendatar; vertical = angka jam bersusun ke bawah (panel tegak). */
+    orientation
   }),
   z.object({
     type: z.literal('ticker'),
@@ -91,7 +96,9 @@ export const SourceSchema = z.discriminatedUnion('type', [
     /** Label tetap di sisi kiri, mis. "INFO" atau "BREAKING"; kosong = tanpa label. */
     badge: z.string().trim().max(40).default(''),
     badgeBg: hexColor.default('#dc2626'),
-    badgeFg: hexColor.default('#ffffff')
+    badgeFg: hexColor.default('#ffffff'),
+    /** vertical = teks diputar 90° dan berjalan sepanjang tinggi panel (strip tegak di sisi layar). */
+    orientation
   })
 ])
 

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { tickerFitFont, tickerRotated } from '@shared/orientation'
 import { TICKER_FONTS, TICKER_WEIGHTS, tickerBackground, tickerMessages, tickerPlan, tickerTextShadow, type TickerSource } from '@shared/ticker'
 
 /*
@@ -21,6 +22,34 @@ function useSize(ref: React.RefObject<HTMLDivElement | null>): Size {
     return () => ro.disconnect()
   }, [ref])
   return size
+}
+
+/**
+ * Ticker seukuran panel `width` x `height` (px) yang mengikuti orientasi: ukuran huruf dibatasi sisi pendek strip,
+ * dan pada orientasi vertikal strip digambar mendatar lalu diputar 90° searah jarum jam (dibaca atas ke bawah,
+ * gerak "Kiri" menjadi naik). Dipakai di wall dan di pratinjau Operator.
+ */
+export function OrientedTicker({ source, width, height }: { source: TickerSource; width: number; height: number }): React.JSX.Element {
+  const fontSize = tickerFitFont(source, width, height)
+  const fitted = fontSize === source.fontSize ? source : { ...source, fontSize }
+  if (!tickerRotated(source, width, height)) return <TickerView source={fitted} />
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}>
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: height,
+          height: width,
+          transformOrigin: '0 0',
+          transform: `translateX(${width}px) rotate(90deg)`
+        }}
+      >
+        <TickerView source={fitted} />
+      </div>
+    </div>
+  )
 }
 
 export function TickerView({ source }: { source: TickerSource }): React.JSX.Element {
