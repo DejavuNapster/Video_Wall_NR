@@ -10,7 +10,16 @@ Pembagian tugas:
 - **Jendela Operator**: pusat kontrol — kelola preset, atur sumber panel secara detail, rotasi & jadwal, banner
   darurat, pengaturan, backup. Lihat [Jendela Operator](#jendela-operator).
 
-Semua perubahan (dari wall maupun Operator) langsung tampil di wall dan tersimpan otomatis.
+Semua perubahan (dari wall maupun Operator) langsung tampil di wall dan tersimpan otomatis. Versi baru bisa
+dipasang langsung dari Operator tanpa memasang ulang (lihat [Memperbarui aplikasi](#memperbarui-aplikasi)).
+
+**Sorotan versi terbaru**
+
+- **Geser ke slot kosong** — panel yang digeser menyesuaikan ukuran slot kosong di bawah kursor; lepas di atas
+  panel lain untuk bertukar tempat. Isi panel (zoom web, huruf jam/teks berjalan) ikut diskalakan.
+- **Mode Halus** — grid 24×16 sehingga banner dan jam bisa setipis 1/16 tinggi layar.
+- **Orientasi otomatis** — teks berjalan dan jam menyesuaikan panel mendatar maupun tegak.
+- **Pembaruan dari dalam aplikasi** — unduh di latar belakang, pasang saat operator siap.
 
 ![Wall dalam Mode Tampil: dashboard web, status layanan, jam, dan teks berjalan dengan label INFO](docs/screenshots/wall.png)
 
@@ -20,13 +29,14 @@ Riwayat perubahan setiap versi ada di [CHANGELOG.md](CHANGELOG.md).
 
 | Bagian | Pilihan | Alasan singkat |
 | --- | --- | --- |
-| Shell desktop | Electron 44 (Chromium 152) | Satu basis kode untuk Windows & Linux, `BaseWindow` + `WebContentsView` per tile |
+| Shell desktop | Electron 44 (Chromium 152, Node 24) | Satu basis kode untuk Windows, Linux, dan macOS; `BaseWindow` + `WebContentsView` per tile |
 | Build | electron-vite 6, Vite 8 | main / preload / renderer dalam satu konfigurasi |
 | UI operator | React 19, Tailwind CSS 4, zustand, react-grid-layout 2 | Drag & resize tile secara interaktif |
 | Validasi | zod 4 | Skema preset/pengaturan yang sama di main dan renderer |
 | Video RTSP | MediaMTX 1.21.2 (sidecar) → WebRTC (WHEP), fallback HLS | Browser tidak bisa memutar RTSP langsung |
 | Paket | electron-builder 26 | NSIS + portable (Windows), deb + AppImage (Linux), dmg + zip (macOS) |
-| Test | vitest 5 | Unit test logika murni di `tests/` (skema, edit panel, geometri, layout, jadwal/rotasi, banner, backup, store Operator, keamanan) |
+| Pembaruan | electron-updater 6 (GitHub Releases) | Pasang versi baru dari dalam aplikasi tanpa instal ulang |
+| Test | vitest 5 | Unit test logika murni di `tests/` (skema, edit panel, geser/slot, skala isi, orientasi, geometri, layout, jadwal/rotasi, banner, backup, pembaruan, store Operator, keamanan) |
 
 ## Arsitektur
 
@@ -42,6 +52,7 @@ Main process (sumber kebenaran)
  ├─ PresetStore / SettingsStore : JSON atomik di folder userData
  ├─ ScheduleController  : jadwal preset berbasis jam (lebih kuat daripada rotasi)
  ├─ BannerController    : banner darurat di semua monitor
+ ├─ UpdateService       : cek/unduh/pasang versi baru (electron-updater), tidak pernah restart sendiri
  └─ Operator window  : UI React (preload `operator`, semua IPC divalidasi pengirimnya)
 UI wall    : 1 WebContentsView transparan per jendela wall (preload `wall`): toolbar, bilah panel, menu.
              Biasanya di bawah tile; naik ke atas selama menu terbuka / panel digeser.
@@ -138,9 +149,37 @@ Panel yang gagal dimuat menampilkan pesan + **Coba lagi**; bila error sertifikat
 lewat IP), ada tombol **Abaikan sertifikat untuk panel ini**.
 
 **Toolbar**: + Panel · Layout (1 penuh, 2 kiri-kanan, 2 atas-bawah, 2×2, 3×3, 4×4, 1 besar + 5 kecil) ·
-Grid / Halus (grid 2× lebih rapat, 24×16 — banner & jam bisa setinggi 1/16 layar) / Bebas (grid 8× lebih halus) · Magnet (hanya Mode Bebas) · Bezel N×M · tombol preset 1, 2, … (urut nama)
-+ nama preset aktif · 📌 pin (selalu di atas) · Mode Tampil · Layar penuh · ☰ (buka Operator, daftar shortcut,
-keluar). Kelola preset, rotasi, dan pengaturan aplikasi ada di jendela Operator.
+Grid / Halus / Bebas · Magnet (hanya Mode Bebas) · Skala isi · Bezel N×M · tombol preset 1, 2, … (urut nama)
+dan nama preset aktif · 📌 pin (selalu di atas) · Mode Tampil · Layar penuh · ☰ (buka Operator, daftar
+shortcut, keluar). Kelola preset, rotasi, dan pengaturan aplikasi ada di jendela Operator.
+
+### Menyusun panel
+
+Seret ⠿ di bilah panel untuk memindah, tarik tepi/sudut untuk mengubah ukuran. Selama menggeser, kotak bayangan
+berwarna menunjukkan hasilnya (ukuran baru, perkiraan zoom/huruf) sebelum tombol mouse dilepas.
+
+| Saat menggeser ke… | Hasil |
+| --- | --- |
+| Area kosong | Panel mengisi **slot kosong** di bawah kursor dan ukurannya menyesuaikan slot itu |
+| Panel lain | Kedua panel **bertukar tempat** (dan ukuran) |
+| Tempat yang bertumpuk | Ditolak (kotak merah); panel kembali ke posisi semula |
+
+Tahan **Shift** untuk membalik perilaku isi-slot (Grid/Halus: pertahankan ukuran panel; Bebas: isi penuh slot),
+dan **Alt** untuk mematikan magnet sementara. Bila **Skala isi** aktif, zoom halaman web dan ukuran huruf jam/teks
+berjalan ikut menyesuaikan saat ukuran panel berubah, dan kembali seperti semula bila panel dibesarkan lagi.
+
+| Mode tata letak | Grid | Ukuran terkecil panel | Cocok untuk |
+| --- | --- | --- | --- |
+| **Grid** | 12×8 | 1/12 lebar × 1/8 tinggi layar | Susunan dashboard biasa |
+| **Halus** | 24×16 | 1/24 × 1/16 | Banner, jam, dan strip tipis, tetap menempel ke sel |
+| **Bebas** | 96×64 | 1/96 × 1/64 | Posisi presisi, dengan magnet ke tepi panel/bezel |
+
+Pindah mode tidak mengubah ukuran panel di layar. Kembali ke mode yang lebih kasar membulatkan posisi panel, dan
+ditolak bila ada panel yang akan bertumpuk.
+
+Panel **jam** dan **teks berjalan** mengikuti bentuk panelnya (orientasi Otomatis, bisa dikunci di Inspector):
+pada panel tegak teks berjalan diputar 90° dan angka jam disusun ke bawah; pada strip lebar tanggal tampil di
+samping jam.
 
 ## Jendela Operator
 
@@ -287,6 +326,7 @@ Setiap panel menampilkan pratinjau langsung, status, dan alamat halaman yang sed
 | Ctrl+1…9 | Pindah preset |
 | Ctrl+Spasi | Jalankan / jeda rotasi |
 | Alt saat menggeser | Matikan magnet sementara |
+| Shift saat menggeser | Balik perilaku isi-slot (pertahankan ukuran / isi penuh slot kosong) |
 
 Di Windows, deteksi oklusi Chromium (`CalculateNativeWinOcclusion`) dimatikan: tanpa ini Chromium
 menghentikan animasi dan `requestAnimationFrame` panel bila menganggap wall tertutup jendela lain, dan status
@@ -310,14 +350,14 @@ npm run dist:mac
 ```
 
 **Rilis otomatis** — `.github/workflows/release.yml` membangun ketiga OS di runner GitHub Actions
-(`windows-latest`, `ubuntu-latest`, `macos-latest`), lalu menerbitkan semua installer + `SHA256SUMS.txt` ke
+(`windows-latest`, `ubuntu-latest`, `macos-latest`, Node.js 24), lalu menerbitkan semua installer + `SHA256SUMS.txt` ke
 halaman Releases. Isi halaman rilis adalah bagian versi tersebut dari `CHANGELOG.md`, diikuti petunjuk unduh dari
 `.github/release-notes.md`; build gagal bila `CHANGELOG.md` belum memuat versi yang dirilis.
 
 ```bash
 # naikkan "version" di package.json, tambahkan bagian versi di CHANGELOG.md, commit, lalu:
-git tag v0.2.8
-git push origin main v0.2.8
+git tag -a v<versi> -m "v<versi>"
+git push origin main v<versi>
 ```
 
 Rilis juga memuat `latest.yml`, `latest-linux.yml`, `latest-mac.yml`, dan `*.blockmap`: file inilah yang dibaca
@@ -353,7 +393,7 @@ terpasang**: Windows akan menganggapnya aplikasi lain (dua entri uninstall/short
 
 ### Memperbarui aplikasi
 
-Mulai versi yang memuat fitur ini, aplikasi bisa diperbarui dari **Operator › Pengaturan › Pembaruan aplikasi**
+Mulai v0.2.13, aplikasi bisa diperbarui dari **Operator › Pengaturan › Pembaruan aplikasi**
 tanpa memasang ulang. Versi baru diperiksa saat aplikasi mulai lalu setiap 6 jam, diunduh di latar belakang, dan
 **baru dipasang saat operator menekan "Pasang & mulai ulang"**. Wall berjalan 24/7, jadi aplikasi tidak pernah
 me-restart sendiri. Saat dipasang, aplikasi menyimpan preset, menghentikan MediaMTX, menutup wall, menjalankan
